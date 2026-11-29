@@ -186,12 +186,16 @@
     const pr = LM.guidePractice(st.id);
     const step = pr && pr.steps[st.step];
     const hasRichDemo = !!(step && step.rig && LM.DemoEngine && LM.DemoEngine.hasRich(step.rig.id));
-    if (st.total <= 0 && !hasRichDemo) return;
+    const hasCanvasDemo = !!(step && LM.NeckCurlDemo && LM.NeckCurlDemo.hasCanvasDemo(step));
+    if (st.total <= 0 && !hasRichDemo && !hasCanvasDemo) return;
     if (st.paused) {
       resumePracticeState(st);
     } else {
       pausePracticeState(st);
       saveResumeSnapshot();
+    }
+    if (hasCanvasDemo && LM.NeckCurlDemo && LM.NeckCurlDemo.setPaused) {
+      LM.NeckCurlDemo.setPaused(st.paused);
     }
     const stage = document.querySelector('.pr-stage-card .demo-stage');
     if (stage) stage.classList.toggle('paused', st.paused);
@@ -304,6 +308,7 @@
     el.classList.toggle('view-chat-thread', isThread);
     el.innerHTML = html;
     el.classList.toggle('enter', !!opts.animate);
+    if (LM.NeckCurlDemo && LM.NeckCurlDemo.syncDOM) LM.NeckCurlDemo.syncDOM();
     renderNav(active);
     syncPracticeTick();
     if (isThread && LM.ChatViews) {
@@ -336,7 +341,26 @@
   }
 
   function navigate() {
+    if (LM.ChatViews && LM.ChatViews.isMentorProfileOpen && LM.ChatViews.isMentorProfileOpen()) {
+      LM.ChatViews.closeMentorProfile({ skipHistory: true });
+    }
     const r = parseHash();
+    if (LM.ChatAPI && (r.path !== 'chat' || (r.arg !== 'duo' && r.arg !== 'trio'))) {
+      if (LM.ChatAPI.cancelDuoAutonomous) LM.ChatAPI.cancelDuoAutonomous();
+      if (LM.ChatAPI.cancelTrioAutonomous) LM.ChatAPI.cancelTrioAutonomous();
+    }
+    if (
+      LM.ChatAPI &&
+      LM.ChatAPI.cancelGroupAutonomous &&
+      route.path === 'chat' &&
+      route.arg &&
+      LM.ChatStore &&
+      LM.ChatStore.isCustomGroup &&
+      LM.ChatStore.isCustomGroup(route.arg) &&
+      (r.path !== 'chat' || r.arg !== route.arg)
+    ) {
+      LM.ChatAPI.cancelGroupAutonomous(route.arg);
+    }
     if (route.path === 'practice' && r.path !== 'practice') {
       stopPracticeTick();
       if (V.st.pr && !V.st.pr.done) saveResumeSnapshot();
@@ -360,6 +384,21 @@
     }
     LM.Game.ensureToday();
     paint({ animate: changed || pathChanged });
+    if (r.path === 'chat' && r.arg === 'duo' && LM.ChatAPI && LM.ChatAPI.scheduleDuoAutonomous) {
+      LM.ChatAPI.scheduleDuoAutonomous();
+    } else if (r.path === 'chat' && r.arg === 'trio' && LM.ChatAPI && LM.ChatAPI.scheduleTrioAutonomous) {
+      LM.ChatAPI.scheduleTrioAutonomous();
+    } else if (
+      r.path === 'chat' &&
+      r.arg &&
+      LM.ChatStore &&
+      LM.ChatStore.isCustomGroup &&
+      LM.ChatStore.isCustomGroup(r.arg) &&
+      LM.ChatAPI &&
+      LM.ChatAPI.scheduleGroupAutonomous
+    ) {
+      LM.ChatAPI.scheduleGroupAutonomous(r.arg);
+    }
   }
 
   function rerender() { paint({ animate: false }); }
@@ -496,11 +535,81 @@
       });
     },
     privacy() {
-      const p = LM.Store.get().settings.privacy;
-      LM.sheet(T('sheet.privacyTitle'), toggleRow('t-blur', T('sheet.privacyBlurToggle'), T('sheet.privacyBlurSub'), p.blurPhotos) +
-        '<div class="note">' + T('sheet.privacyList') + '</div>', body => {
-        bindToggle(body, 't-blur', on => LM.Store.update(s => { s.settings.privacy.blurPhotos = on; }));
-      });
+      const p = (LM.Store.get().settings && LM.Store.get().settings.privacy) || { blurPhotos: true, cloudflareFallback: false };
+      const fallbackOn = p.cloudflareFallback === true;
+      const memoryOn = LM.ChatStore && typeof LM.ChatStore.isSharedMemoryEnabled === 'function'
+        ? LM.ChatStore.isSharedMemoryEnabled()
+        : true;
+      LM.sheet(
+        T('sheet.privacyTitle'),
+        toggleRow('t-blur', T('sheet.privacyBlurToggle'), T('sheet.privacyBlurSub'), Boolean(p.blurPhotos)) +
+        toggleRow('t-barrett-memory', T('sheet.privacyMemoryToggle'), T('sheet.privacyMemorySub'), memoryOn) +
+        '<p class="note" id="privacy-mem-note">' + E(T('sheet.privacyMemoryNote')) + '</p>' +
+        '<div class="stack" style="margin:8px 0 12px"><button class="btn ghost danger" id="p-clear-memory">' + I('trash') + ' ' + E(T('sheet.privacyMemoryClearBtn')) + '</button></div>' +
+        toggleRow('t-cf-fallback', T('sheet.privacyFallbackToggle'), T('sheet.privacyFallbackSub'), fallbackOn) +
+        '<p class="note" id="privacy-cf-note">' + E(T('sheet.privacyFallbackNote')) + '</p>' +
+        '<div class="note">' + T('sheet.privacyList') + '</div>',
+        body => {
+          bindToggle(body, 't-blur', on => LM.Store.update(s => {
+            s.settings.privacy = s.settings.privacy || {};
+            s.settings.privacy.blurPhotos = on;
+          }));
+          bindToggle(body, 't-barrett-memory', on => {
+            if (LM.ChatStore && typeof LM.ChatStore.setSharedMemoryEnabled === 'function') {
+              LM.ChatStore.setSharedMemoryEnabled(on);
+            }
+          });
+          const clearMemBtn = body.querySelector('#p-clear-memory');
+          if (clearMemBtn) {
+            clearMemBtn.addEventListener('click', async () => {
+              const ok = await LM.confirm({
+                title: T('sheet.privacyMemoryClearTitle'),
+                text: E(T('sheet.privacyMemoryClearText')),
+                ok: T('sheet.privacyMemoryClearOk')
+              });
+              if (ok && LM.ChatStore && typeof LM.ChatStore.clearBarrettSummary === 'function') {
+                LM.ChatStore.clearBarrettSummary();
+                if (typeof LM.ChatStore.clearChicoSummary === 'function') LM.ChatStore.clearChicoSummary();
+                if (typeof LM.ChatStore.clearSeanSummary === 'function') LM.ChatStore.clearSeanSummary();
+                LM.toast('<span class="tx">' + E(T('sheet.privacyMemoryCleared')) + '</span>');
+              }
+              SETTINGS.privacy();
+            });
+          }
+          const cfBtn = body.querySelector('#t-cf-fallback');
+          if (cfBtn) {
+            cfBtn.addEventListener('click', async () => {
+              const cur = Boolean(
+                LM.Store.get().settings &&
+                LM.Store.get().settings.privacy &&
+                LM.Store.get().settings.privacy.cloudflareFallback === true
+              );
+              if (!cur) {
+                const ok = await LM.confirm({
+                  title: T('sheet.privacyFallbackConfirmTitle'),
+                  text: E(T('sheet.privacyFallbackConfirmText')),
+                  ok: T('sheet.privacyFallbackConfirmOk')
+                });
+                if (ok) {
+                  LM.Store.update(s => {
+                    s.settings.privacy = s.settings.privacy || {};
+                    s.settings.privacy.cloudflareFallback = true;
+                  });
+                }
+                SETTINGS.privacy();
+                return;
+              }
+              LM.Store.update(s => {
+                s.settings.privacy = s.settings.privacy || {};
+                s.settings.privacy.cloudflareFallback = false;
+              });
+              const sw = cfBtn.querySelector('.sw');
+              if (sw) sw.classList.remove('on');
+              cfBtn.setAttribute('aria-pressed', 'false');
+            });
+          }
+        }
+      );
     },
     lang() {
       const cur = LM.I18n.lang();
@@ -754,6 +863,7 @@
         if (gid) {
           V.st.gdStep[gid] = Number(el.dataset.step) || 0;
           V.st.gdPhase[gid] = 'all';
+          if (V.st.gdPaused) V.st.gdPaused[gid] = false;
           V.st.gdAnimKey = (V.st.gdAnimKey || 0) + 1;
         }
         rerender();
@@ -771,11 +881,43 @@
         rerender();
         break;
       }
+      case 'gd-nc-toggle': {
+        const gid = id || route.arg;
+        if (!gid) break;
+        V.st.gdPaused = V.st.gdPaused || {};
+        const nextPaused = !V.st.gdPaused[gid];
+        V.st.gdPaused[gid] = nextPaused;
+        if (LM.NeckCurlDemo && LM.NeckCurlDemo.setPaused) LM.NeckCurlDemo.setPaused(nextPaused);
+        const btn = document.getElementById('gd-nc-toggle');
+        if (btn) {
+          btn.innerHTML = nextPaused ? playSVG : pauseSVG;
+          btn.setAttribute('aria-label', nextPaused ? T('practice.resume') : T('practice.pause'));
+        }
+        const stateLbl = document.querySelector('.gd-demo-card .demo-state-lbl');
+        if (stateLbl) {
+          const curPhase = V.st.gdPhase[gid];
+          const hasPhase = curPhase === 0 || curPhase === 1 || curPhase === 2;
+          const pr = LM.guidePractice(gid);
+          const steps = pr ? pr.steps : [];
+          const step = steps[Math.min(V.st.gdStep[gid] || 0, Math.max(0, steps.length - 1))];
+          const phaseTitle = hasPhase
+            ? T('demo.phaseInspect', { n: Number(curPhase) + 1 }) + (step && step.phases && step.phases[Number(curPhase)] ? ' · ' + step.phases[Number(curPhase)] : '')
+            : '';
+          stateLbl.textContent = hasPhase
+            ? (nextPaused ? phaseTitle + ' · ' + T('practice.statusPaused') : phaseTitle)
+            : (nextPaused ? T('practice.statusPaused') : T('demo.liveTechnique'));
+        }
+        break;
+      }
       case 'gd-replay': {
         const gid = id || route.arg;
-        if (gid) V.st.gdPhase[gid] = 'all';
+        if (gid) {
+          V.st.gdPhase[gid] = 'all';
+          if (V.st.gdPaused) V.st.gdPaused[gid] = false;
+        }
         V.st.gdAnimKey = (V.st.gdAnimKey || 0) + 1;
         rerender();
+        if (LM.NeckCurlDemo && LM.NeckCurlDemo.replay) LM.NeckCurlDemo.replay();
         break;
       }
       case 'practice-start': {
@@ -814,6 +956,7 @@
           else syncRunningRemaining(st);
           st.animKey = (st.animKey || 0) + 1;
           rerender();
+          if (LM.NeckCurlDemo && LM.NeckCurlDemo.replay) LM.NeckCurlDemo.replay();
         }
         break;
       }
@@ -893,9 +1036,10 @@
       case 'reveal': V.st.revealed.add(id); rerender(); break;
       case 'cmp-pick': cmpPicker(el.dataset.slot); break;
       case 'chat-attach': {
-        if (route.path !== 'chat' || route.arg !== 'barrett') break;
-        if (LM.ChatAPI && LM.ChatAPI.isBusy('barrett')) {
-          LM.toast('<span class="tx">' + E(T('chat.err.inFlight')) + '</span>', 2000);
+        if (route.path !== 'chat' || !isAiChatThread(route.arg)) break;
+        const tid = route.arg;
+        if (LM.ChatAPI && LM.ChatAPI.isBusy(tid)) {
+          LM.toast('<span class="tx">' + E(T(inFlightKeyFor(tid))) + '</span>', 2000);
           break;
         }
         const fileIn = document.getElementById('chat-file-input');
@@ -905,7 +1049,7 @@
       case 'chat-attach-clear': {
         if (LM.ChatViews) {
           LM.ChatViews.clearDraftAttachment();
-          LM.ChatViews.refreshAttachSlot('barrett');
+          LM.ChatViews.refreshAttachSlot(isAiChatThread(route.arg) ? route.arg : 'barrett');
         }
         const fileIn = document.getElementById('chat-file-input');
         if (fileIn) fileIn.value = '';
@@ -914,24 +1058,60 @@
       case 'chat-retry': {
         if (LM.ChatAPI) {
           const msgId = el.dataset.msgId;
-          const res = await LM.ChatAPI.retryBarrett(msgId);
+          const tid = (route.path === 'chat' && isAiChatThread(route.arg))
+            ? route.arg
+            : 'barrett';
+          const res = await LM.ChatAPI.retryThread(tid, msgId);
           if (res && !res.ok && res.error && (res.cooldown || res.error.code === 'DUPLICATE_IN_FLIGHT')) {
             LM.toast('<span class="tx">' + E(res.error.message) + '</span>', 2200);
           }
         }
         break;
       }
-      case 'chat-followup':
+      case 'mentor-profile':
+      case 'duo-mentor-profile': {
+        const mentorId = el.dataset.mentorId || route.arg;
+        const sourceTid = (route.path === 'chat' && route.arg) ? route.arg : mentorId;
+        if (LM.ChatViews && LM.ChatViews.openMentorProfile && mentorId) {
+          LM.ChatViews.openMentorProfile(mentorId, { sourceThreadId: sourceTid });
+        }
+        break;
+      }
+      case 'open-mentor-chat': {
+        const mentorId = el.dataset.mentorId;
+        if (!mentorId || !LM.ChatStore || !LM.ChatStore.isValidThread(mentorId)) break;
+        if (LM.ChatViews && LM.ChatViews.closeMentorProfile) {
+          LM.ChatViews.closeMentorProfile({ skipHistory: true });
+        }
+        location.hash = '#/chat/' + encodeURIComponent(mentorId);
+        break;
+      }
+      case 'close-mentor-profile': {
+        if (LM.ChatViews && LM.ChatViews.closeMentorProfile) {
+          LM.ChatViews.closeMentorProfile();
+        }
+        break;
+      }
+      case 'chat-followup': {
+        const prompt = (el.dataset.prompt || '').trim();
+        if (!prompt || route.path !== 'chat' || !isAiChatThread(route.arg)) break;
+        if (LM.ChatViews) {
+          LM.ChatViews.setFocusMessage(null);
+          if (LM.ChatViews.prefillComposer) LM.ChatViews.prefillComposer(prompt);
+        }
+        break;
+      }
       case 'chat-starter': {
         const prompt = (el.dataset.prompt || '').trim();
-        if (!prompt || route.path !== 'chat' || route.arg !== 'barrett') break;
+        const tid = route.arg;
+        if (!prompt || route.path !== 'chat' || !isAiChatThread(tid)) break;
         if (LM.ChatViews) LM.ChatViews.setFocusMessage(null);
         if (LM.ChatAPI) {
-          if (LM.ChatAPI.isBusy('barrett')) {
-            LM.toast('<span class="tx">' + E(T('chat.err.inFlight')) + '</span>', 2000);
+          if (!isGroupChatThread(tid) && LM.ChatAPI.isBusy(tid)) {
+            LM.toast('<span class="tx">' + E(T(inFlightKeyFor(tid))) + '</span>', 2000);
             break;
           }
-          await LM.ChatAPI.sendBarrett(prompt);
+          await LM.ChatAPI.sendThread(tid, prompt);
         }
         break;
       }
@@ -939,6 +1119,16 @@
         if (!LM.ChatViews) break;
         LM.ChatViews.st.archiveOpen = !LM.ChatViews.st.archiveOpen;
         LM.ChatViews.refreshList();
+        break;
+      }
+      case 'chat-toggle-presets': {
+        if (!LM.ChatStore || !LM.ChatStore.setShowPresets) break;
+        const next = !LM.ChatStore.getShowPresets();
+        LM.ChatStore.setShowPresets(next);
+        break;
+      }
+      case 'chat-create-group': {
+        openCreateGroupSheet();
         break;
       }
       case 'chat-global-clear': {
@@ -1047,10 +1237,140 @@
     }
   }
 
+  function isAiChatThread(tid) {
+    return Boolean(tid && LM.ChatStore && LM.ChatStore.isValidThread(tid));
+  }
+
+  function isGroupChatThread(tid) {
+    return Boolean(tid && LM.ChatStore && LM.ChatStore.isGroupThread && LM.ChatStore.isGroupThread(tid));
+  }
+
+  function inFlightKeyFor(tid) {
+    if (tid === 'chico') return 'chat.err.chicoInFlight';
+    if (tid === 'sean') return 'chat.err.seanInFlight';
+    if (tid === 'duo') return 'chat.err.duoInFlight';
+    if (tid === 'trio') return 'chat.err.trioInFlight';
+    if (LM.ChatStore && LM.ChatStore.isCustomGroup && LM.ChatStore.isCustomGroup(tid)) return 'chat.err.groupInFlight';
+    return 'chat.err.inFlight';
+  }
+
+  function editWarnKeyFor(tid) {
+    if (tid === 'chico') return 'chat.edit.warnChico';
+    if (tid === 'sean') return 'chat.edit.warnSean';
+    if (tid === 'duo') return 'chat.edit.warnDuo';
+    if (tid === 'trio') return 'chat.edit.warnTrio';
+    if (LM.ChatStore && LM.ChatStore.isCustomGroup && LM.ChatStore.isCustomGroup(tid)) return 'chat.edit.warnGroup';
+    return 'chat.edit.warnBarrett';
+  }
+
+  function consentTextsFor(tid) {
+    if (tid === 'chico') return { title: T('chat.attach.consentTitleChico'), text: T('chat.attach.consentTextChico') };
+    if (tid === 'sean') return { title: T('chat.attach.consentTitleSean'), text: T('chat.attach.consentTextSean') };
+    if (tid === 'duo') return { title: T('chat.attach.consentTitleDuo'), text: T('chat.attach.consentTextDuo') };
+    if (tid === 'trio') return { title: T('chat.attach.consentTitleTrio'), text: T('chat.attach.consentTextTrio') };
+    if (LM.ChatStore && LM.ChatStore.isCustomGroup && LM.ChatStore.isCustomGroup(tid)) {
+      const name = LM.ChatStore.getThreadTitle(tid);
+      return {
+        title: T('chat.attach.consentTitleGroup', { name: name }),
+        text: T('chat.attach.consentTextGroup', { name: name })
+      };
+    }
+    return { title: T('chat.attach.consentTitle'), text: T('chat.attach.consentText') };
+  }
+
+  function openCreateGroupSheet() {
+    if (!LM.ChatStore || !LM.ChatStore.createCustomGroup) return;
+    const mentorIds = LM.ChatStore.MENTOR_IDS || ['barrett', 'chico', 'sean'];
+    const cardsHtml = mentorIds.map(id => {
+      const cm = (LM.CHAT_CHARS && LM.CHAT_CHARS[id]) || { id: id, accent: id, avatar: '', nameKey: 'chat.char.' + id + '.name', roleKey: 'chat.char.' + id + '.role' };
+      const name = T(cm.nameKey);
+      const role = T(cm.roleKey);
+      return '<button type="button" class="cg-mentor-card chat-theme-' + E(cm.accent) + '" data-cg-mentor="' + E(id) + '" aria-pressed="false">' +
+        '<span class="chat-av sm chat-av-' + E(cm.accent) + '"><img src="' + E(cm.avatar) + '" alt="' + E(name) + '"></span>' +
+        '<span class="cg-mentor-copy">' +
+          '<span class="cg-mentor-name">' + E(name) + '</span>' +
+          '<span class="cg-mentor-role">' + E(role) + '</span>' +
+        '</span>' +
+        '<span class="cg-mentor-check" aria-hidden="true">' + I('check', { size: 15 }) + '</span>' +
+      '</button>';
+    }).join('');
+
+    const html =
+      '<div class="cg-sheet">' +
+        '<label class="field"><span>' + E(T('chat.createGroup.nameLabel')) + '</span>' +
+          '<input class="input" id="cg-name" maxlength="48" autocomplete="off" placeholder="' + E(T('chat.createGroup.namePlaceholder')) + '">' +
+        '</label>' +
+        '<div class="cg-members-head">' +
+          '<span class="cg-members-lbl">' + E(T('chat.createGroup.membersLabel')) + '</span>' +
+          '<span class="cg-members-cnt" id="cg-count">' + E(T('chat.createGroup.selectedCount', { n: 0 })) + '</span>' +
+        '</div>' +
+        '<div class="cg-mentor-list" id="cg-mentor-list">' + cardsHtml + '</div>' +
+        '<p class="note">' + E(T('chat.createGroup.membersHint')) + '</p>' +
+        '<div id="cg-err"></div>' +
+        '<div class="stack">' +
+          '<button type="button" class="btn" id="cg-submit">' + E(T('chat.createGroup.submit')) + '</button>' +
+          '<button type="button" class="btn ghost" id="cg-cancel">' + E(T('common.cancel')) + '</button>' +
+        '</div>' +
+      '</div>';
+
+    LM.sheet(T('chat.createGroup.title'), html, body => {
+      const selected = new Set();
+      const errBox = body.querySelector('#cg-err');
+      const countEl = body.querySelector('#cg-count');
+      const nameInp = body.querySelector('#cg-name');
+      const cards = body.querySelectorAll('[data-cg-mentor]');
+
+      const syncUi = () => {
+        if (countEl) countEl.textContent = T('chat.createGroup.selectedCount', { n: selected.size });
+        cards.forEach(btn => {
+          const on = selected.has(btn.dataset.cgMentor);
+          btn.classList.toggle('is-selected', on);
+          btn.setAttribute('aria-pressed', String(on));
+        });
+      };
+
+      cards.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.cgMentor;
+          if (selected.has(id)) selected.delete(id);
+          else selected.add(id);
+          if (errBox) errBox.innerHTML = '';
+          syncUi();
+        });
+      });
+
+      const cancelBtn = body.querySelector('#cg-cancel');
+      if (cancelBtn) cancelBtn.addEventListener('click', LM.closeSheet);
+
+      const submit = () => {
+        const members = mentorIds.filter(id => selected.has(id));
+        if (members.length < 2) {
+          if (errBox) errBox.innerHTML = '<div class="err">' + E(T('chat.createGroup.minErr')) + '</div>';
+          return;
+        }
+        const created = LM.ChatStore.createCustomGroup({
+          title: nameInp ? nameInp.value : '',
+          members: members
+        });
+        if (!created) return;
+        LM.closeSheet();
+        LM.toast('<span class="tx">' + E(T('chat.createGroup.done')) + '</span>', 1600);
+        location.hash = '#/chat/' + encodeURIComponent(created.id);
+      };
+
+      body.querySelector('#cg-submit').addEventListener('click', submit);
+      if (nameInp) {
+        nameInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+        setTimeout(() => nameInp.focus(), 160);
+      }
+    });
+  }
+
   function msgSenderLabel(threadId, msg) {
     if (!msg) return '';
     if (msg.role === 'user') return T('chat.youPrefix');
     if (msg.sender === 'chico') return T('chat.char.chico.name');
+    if (msg.sender === 'sean') return T('chat.char.sean.name');
     if (msg.sender === 'barrett') return T('chat.char.barrett.name');
     return LM.ChatStore ? LM.ChatStore.getThreadTitle(threadId) : threadId;
   }
@@ -1064,8 +1384,10 @@
     const isBusy = !!(LM.ChatAPI && LM.ChatAPI.isBusy(threadId));
     const isPinned = LM.ChatStore.isPinned(threadId, msgId);
     const isUser = msg.role === 'user';
+    const isAiThread = isAiChatThread(threadId);
+    const inFlightKey = inFlightKeyFor(threadId);
     let hasPrecedingUser = false;
-    if (threadId === 'barrett' && msg.role === 'assistant') {
+    if (isAiThread && msg.role === 'assistant') {
       for (let i = idx - 1; i >= 0; i--) {
         if (msgs[i] && msgs[i].role === 'user') { hasPrecedingUser = true; break; }
       }
@@ -1108,7 +1430,7 @@
       if (editBtn) {
         editBtn.addEventListener('click', () => {
           if (LM.ChatAPI && LM.ChatAPI.isBusy(threadId)) {
-            LM.toast('<span class="tx">' + E(T('chat.err.inFlight')) + '</span>', 2000);
+            LM.toast('<span class="tx">' + E(T(inFlightKey)) + '</span>', 2000);
             return;
           }
           openEditMsgSheet(threadId, msgId);
@@ -1119,12 +1441,12 @@
         regenBtn.addEventListener('click', async () => {
           if (!LM.ChatAPI) return;
           if (LM.ChatAPI.isBusy(threadId)) {
-            LM.toast('<span class="tx">' + E(T('chat.err.inFlight')) + '</span>', 2000);
+            LM.toast('<span class="tx">' + E(T(inFlightKey)) + '</span>', 2000);
             return;
           }
           LM.closeSheet();
           if (LM.ChatViews) LM.ChatViews.setFocusMessage(null);
-          const res = await LM.ChatAPI.regenerateBarrett(msgId);
+          const res = await LM.ChatAPI.regenerateThread(threadId, msgId);
           if (res && !res.ok && res.error && res.error.code === 'DUPLICATE_IN_FLIGHT') {
             LM.toast('<span class="tx">' + E(res.error.message) + '</span>', 2200);
           }
@@ -1151,11 +1473,13 @@
     const idx = msgs.findIndex(m => m && m.id === msgId && m.role === 'user');
     if (idx < 0) return;
     const msg = msgs[idx];
+    const isAiThread = isAiChatThread(threadId);
+    const inFlightKey = inFlightKeyFor(threadId);
     const hasFollowing = idx < msgs.length - 1;
-    const warnText = (threadId === 'barrett' && hasFollowing)
-      ? T('chat.edit.warnBarrett')
+    const warnText = (isAiThread && hasFollowing)
+      ? T(editWarnKeyFor(threadId))
       : (hasFollowing ? T('chat.edit.warnLocal') : '');
-    const saveLbl = (threadId === 'barrett') ? T('chat.edit.saveResend') : T('chat.edit.save');
+    const saveLbl = isAiThread ? T('chat.edit.saveResend') : T('chat.edit.save');
     const html =
       '<label class="field"><span>' + E(T('chat.edit.label')) + '</span>' +
         '<textarea class="input chat-edit-in" id="em-in" rows="4" maxlength="1500">' + E(msg.text) + '</textarea>' +
@@ -1177,7 +1501,7 @@
           err.innerHTML = '<div class="err">' + E(T('chat.edit.emptyErr')) + '</div>';
           return;
         }
-        if (val === msg.text && !hasFollowing && threadId !== 'barrett') {
+        if (val === msg.text && !hasFollowing && !isAiThread) {
           LM.closeSheet();
           return;
         }
@@ -1186,13 +1510,13 @@
           return;
         }
         if (LM.ChatAPI && LM.ChatAPI.isBusy(threadId)) {
-          LM.toast('<span class="tx">' + E(T('chat.err.inFlight')) + '</span>', 2000);
+          LM.toast('<span class="tx">' + E(T(inFlightKey)) + '</span>', 2000);
           return;
         }
         LM.closeSheet();
         if (LM.ChatViews) LM.ChatViews.setFocusMessage(null);
-        if (threadId === 'barrett' && LM.ChatAPI) {
-          const res = await LM.ChatAPI.editAndResendBarrett(msgId, val);
+        if (isAiThread && LM.ChatAPI) {
+          const res = await LM.ChatAPI.editAndResendThread(threadId, msgId, val);
           if (res && !res.ok && res.error && res.error.code === 'DUPLICATE_IN_FLIGHT') {
             LM.toast('<span class="tx">' + E(res.error.message) + '</span>', 2200);
           }
@@ -1208,9 +1532,9 @@
   function openRenameThreadSheet(threadId) {
     if (!LM.ChatStore) return;
     const th = LM.ChatStore.getThread(threadId);
-    const meta = LM.CHAT_CHARS[threadId];
+    const meta = (LM.ChatStore.getThreadMeta && LM.ChatStore.getThreadMeta(threadId)) || LM.CHAT_CHARS[threadId];
     if (!th || !meta) return;
-    const defName = T(meta.nameKey);
+    const defName = meta.nameKey ? T(meta.nameKey) : (meta.title || threadId);
     const html =
       '<label class="field"><span>' + E(T('chat.rename.field')) + '</span>' +
         '<input class="input" id="rn-in" maxlength="48" autocomplete="off" value="' + E(th.customTitle || '') + '" placeholder="' + E(T('chat.rename.placeholder', { name: defName })) + '">' +
@@ -1299,16 +1623,146 @@
     const title = LM.ChatStore.getThreadTitle(threadId);
     const pinCount = Array.isArray(th.pinnedIds) ? th.pinnedIds.length : 0;
     const isBusy = !!(LM.ChatAPI && LM.ChatAPI.isBusy(threadId));
+    const isCustomGrp = Boolean(LM.ChatStore.isCustomGroup && LM.ChatStore.isCustomGroup(threadId));
+    const sepWord = (LM.I18n && LM.I18n.lang && LM.I18n.lang() === 'ru') ? ' и ' : ' & ';
+    const formatMemberNames = ids => {
+      const names = (ids || []).map(id => T('chat.char.' + id + '.name'));
+      if (names.length <= 1) return names[0] || '';
+      if (names.length === 2) return names[0] + sepWord + names[1];
+      return names.slice(0, -1).join(', ') + sepWord + names[names.length - 1];
+    };
+    let groupAutoHtml = '';
+    if (threadId === 'duo' && LM.ChatStore.getDuoAutonomousConfig) {
+      const autoCfg = LM.ChatStore.getDuoAutonomousConfig();
+      const freqs = ['off', 'rare', 'normal', 'active'];
+      groupAutoHtml =
+        '<div class="chat-duo-auto-sec">' +
+          '<div class="chat-duo-auto-title">' + E(T('chat.duoAuto.title')) + '</div>' +
+          toggleRow('t-duo-init', T('chat.duoAuto.initiativeToggle'), T('chat.duoAuto.initiativeSub'), autoCfg.allowInitiative) +
+          '<div class="chat-duo-freq-lbl">' + E(T('chat.duoAuto.freqLabel')) + '</div>' +
+          '<div class="seg chat-duo-freq-seg" id="duo-freq-seg">' +
+            freqs.map(f =>
+              '<button type="button" data-duo-freq="' + f + '" class="' + (autoCfg.freq === f ? 'on' : '') + '">' + E(T('chat.duoAuto.freq.' + f)) + '</button>'
+            ).join('') +
+          '</div>' +
+        '</div>';
+    } else if (threadId === 'trio' && LM.ChatStore.getTrioAutonomousConfig) {
+      const autoCfg = LM.ChatStore.getTrioAutonomousConfig();
+      const freqs = ['off', 'rare', 'normal', 'active'];
+      groupAutoHtml =
+        '<div class="chat-duo-auto-sec">' +
+          '<div class="chat-duo-auto-title">' + E(T('chat.trioAuto.title')) + '</div>' +
+          toggleRow('t-trio-init', T('chat.duoAuto.initiativeToggle'), T('chat.trioAuto.initiativeSub'), autoCfg.allowInitiative) +
+          '<div class="chat-duo-freq-lbl">' + E(T('chat.duoAuto.freqLabel')) + '</div>' +
+          '<div class="seg chat-duo-freq-seg" id="trio-freq-seg">' +
+            freqs.map(f =>
+              '<button type="button" data-trio-freq="' + f + '" class="' + (autoCfg.freq === f ? 'on' : '') + '">' + E(T('chat.duoAuto.freq.' + f)) + '</button>'
+            ).join('') +
+          '</div>' +
+        '</div>';
+    } else if (isCustomGrp && LM.ChatStore.getGroupAutonomousConfig) {
+      const autoCfg = LM.ChatStore.getGroupAutonomousConfig(threadId);
+      const members = LM.ChatStore.getGroupMembers ? LM.ChatStore.getGroupMembers(threadId) : [];
+      const freqs = ['off', 'rare', 'normal', 'active'];
+      groupAutoHtml =
+        '<div class="chat-duo-auto-sec">' +
+          '<div class="chat-duo-auto-title">' + E(T('chat.customGroupAuto.title')) + '</div>' +
+          toggleRow('t-grp-init', T('chat.duoAuto.initiativeToggle'), T('chat.customGroupAuto.initiativeSub', { members: formatMemberNames(members) }), autoCfg.allowInitiative) +
+          '<div class="chat-duo-freq-lbl">' + E(T('chat.duoAuto.freqLabel')) + '</div>' +
+          '<div class="seg chat-duo-freq-seg" id="grp-freq-seg">' +
+            freqs.map(f =>
+              '<button type="button" data-grp-freq="' + f + '" class="' + (autoCfg.freq === f ? 'on' : '') + '">' + E(T('chat.duoAuto.freq.' + f)) + '</button>'
+            ).join('') +
+          '</div>' +
+        '</div>';
+    }
     const html =
+      groupAutoHtml +
       '<div class="chat-menu-list">' +
         '<button type="button" class="chat-menu-btn" id="tm-rename">' + I('pencil', { size: 17 }) + '<span>' + E(T('chat.menu.rename')) + '</span></button>' +
         '<button type="button" class="chat-menu-btn" id="tm-pins">' + I('pin', { size: 17 }) + '<span>' + E(T('chat.menu.pinnedList', { n: pinCount })) + '</span></button>' +
         '<button type="button" class="chat-menu-btn" id="tm-search">' + I('search', { size: 17 }) + '<span>' + E(T('chat.menu.searchInChat')) + '</span></button>' +
         '<button type="button" class="chat-menu-btn" id="tm-archive">' + I(th.archived ? 'restore' : 'archive', { size: 17 }) + '<span>' + E(T(th.archived ? 'chat.menu.restore' : 'chat.menu.archive')) + '</span></button>' +
-        '<button type="button" class="chat-menu-btn danger" id="tm-delete"' + (isBusy ? ' disabled' : '') + '>' + I('trash', { size: 17 }) + '<span>' + E(T('chat.menu.deleteThread')) + '</span></button>' +
+        '<button type="button" class="chat-menu-btn danger" id="tm-delete"' + (isBusy ? ' disabled' : '') + '>' + I('trash', { size: 17 }) + '<span>' + E(T(isCustomGrp ? 'chat.menu.clearHistory' : 'chat.menu.deleteThread')) + '</span></button>' +
+        (isCustomGrp
+          ? '<button type="button" class="chat-menu-btn danger" id="tm-delete-group"' + (isBusy ? ' disabled' : '') + '>' + I('trash', { size: 17 }) + '<span>' + E(T('chat.menu.deleteGroup')) + '</span></button>'
+          : '') +
       '</div>';
 
     LM.sheet(title, html, body => {
+      if (threadId === 'duo' && LM.ChatStore.setDuoAutonomousConfig) {
+        const initBtn = body.querySelector('#t-duo-init');
+        if (initBtn) {
+          bindToggle(body, 't-duo-init', on => {
+            LM.ChatStore.setDuoAutonomousConfig({ allowInitiative: on });
+            if (LM.ChatAPI) {
+              if (!on && LM.ChatAPI.cancelDuoAutonomous) LM.ChatAPI.cancelDuoAutonomous();
+              else if (on && LM.ChatAPI.scheduleDuoAutonomous) LM.ChatAPI.scheduleDuoAutonomous();
+            }
+            LM.toast('<span class="tx">' + E(T('chat.duoAuto.saved')) + '</span>', 1400);
+          });
+        }
+        body.querySelectorAll('[data-duo-freq]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const f = btn.dataset.duoFreq;
+            body.querySelectorAll('[data-duo-freq]').forEach(x => x.classList.toggle('on', x === btn));
+            LM.ChatStore.setDuoAutonomousConfig({ freq: f });
+            if (LM.ChatAPI) {
+              if (f === 'off' && LM.ChatAPI.cancelDuoAutonomous) LM.ChatAPI.cancelDuoAutonomous();
+              else if (LM.ChatAPI.scheduleDuoAutonomous) LM.ChatAPI.scheduleDuoAutonomous();
+            }
+            LM.toast('<span class="tx">' + E(T('chat.duoAuto.saved')) + '</span>', 1400);
+          });
+        });
+      } else if (threadId === 'trio' && LM.ChatStore.setTrioAutonomousConfig) {
+        const initBtn = body.querySelector('#t-trio-init');
+        if (initBtn) {
+          bindToggle(body, 't-trio-init', on => {
+            LM.ChatStore.setTrioAutonomousConfig({ allowInitiative: on });
+            if (LM.ChatAPI) {
+              if (!on && LM.ChatAPI.cancelTrioAutonomous) LM.ChatAPI.cancelTrioAutonomous();
+              else if (on && LM.ChatAPI.scheduleTrioAutonomous) LM.ChatAPI.scheduleTrioAutonomous();
+            }
+            LM.toast('<span class="tx">' + E(T('chat.trioAuto.saved')) + '</span>', 1400);
+          });
+        }
+        body.querySelectorAll('[data-trio-freq]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const f = btn.dataset.trioFreq;
+            body.querySelectorAll('[data-trio-freq]').forEach(x => x.classList.toggle('on', x === btn));
+            LM.ChatStore.setTrioAutonomousConfig({ freq: f });
+            if (LM.ChatAPI) {
+              if (f === 'off' && LM.ChatAPI.cancelTrioAutonomous) LM.ChatAPI.cancelTrioAutonomous();
+              else if (LM.ChatAPI.scheduleTrioAutonomous) LM.ChatAPI.scheduleTrioAutonomous();
+            }
+            LM.toast('<span class="tx">' + E(T('chat.trioAuto.saved')) + '</span>', 1400);
+          });
+        });
+      } else if (isCustomGrp && LM.ChatStore.setGroupAutonomousConfig) {
+        const initBtn = body.querySelector('#t-grp-init');
+        if (initBtn) {
+          bindToggle(body, 't-grp-init', on => {
+            LM.ChatStore.setGroupAutonomousConfig(threadId, { allowInitiative: on });
+            if (LM.ChatAPI) {
+              if (!on && LM.ChatAPI.cancelGroupAutonomous) LM.ChatAPI.cancelGroupAutonomous(threadId);
+              else if (on && LM.ChatAPI.scheduleGroupAutonomous) LM.ChatAPI.scheduleGroupAutonomous(threadId);
+            }
+            LM.toast('<span class="tx">' + E(T('chat.customGroupAuto.saved')) + '</span>', 1400);
+          });
+        }
+        body.querySelectorAll('[data-grp-freq]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const f = btn.dataset.grpFreq;
+            body.querySelectorAll('[data-grp-freq]').forEach(x => x.classList.toggle('on', x === btn));
+            LM.ChatStore.setGroupAutonomousConfig(threadId, { freq: f });
+            if (LM.ChatAPI) {
+              if (f === 'off' && LM.ChatAPI.cancelGroupAutonomous) LM.ChatAPI.cancelGroupAutonomous(threadId);
+              else if (LM.ChatAPI.scheduleGroupAutonomous) LM.ChatAPI.scheduleGroupAutonomous(threadId);
+            }
+            LM.toast('<span class="tx">' + E(T('chat.customGroupAuto.saved')) + '</span>', 1400);
+          });
+        });
+      }
       body.querySelector('#tm-rename').addEventListener('click', () => openRenameThreadSheet(threadId));
       body.querySelector('#tm-pins').addEventListener('click', () => openPinnedSheet(threadId));
       body.querySelector('#tm-search').addEventListener('click', () => {
@@ -1334,7 +1788,7 @@
       });
       body.querySelector('#tm-delete').addEventListener('click', async () => {
         if (LM.ChatAPI && LM.ChatAPI.isBusy(threadId)) {
-          LM.toast('<span class="tx">' + E(T('chat.err.inFlight')) + '</span>', 2000);
+          LM.toast('<span class="tx">' + E(T(inFlightKeyFor(threadId))) + '</span>', 2000);
           return;
         }
         const ok = await LM.confirm({
@@ -1344,19 +1798,48 @@
         });
         if (!ok) return;
         LM.ChatStore.deleteThread(threadId);
-        if (threadId === 'barrett' && LM.ChatAPI && LM.ChatAPI.clearSessionMedia) {
+        if (isAiChatThread(threadId) && LM.ChatAPI && LM.ChatAPI.clearSessionMedia) {
           LM.ChatAPI.clearSessionMedia();
         }
         if (LM.ChatViews) {
           LM.ChatViews.resetThreadSearch(threadId);
           LM.ChatViews.setFocusMessage(null);
-          if (threadId === 'barrett') LM.ChatViews.clearDraftAttachment();
+          if (isAiChatThread(threadId)) LM.ChatViews.clearDraftAttachment();
         }
         LM.toast('<span class="tx">' + E(T('chat.deleteThread.done')) + '</span>', 1600);
-        if (route.path === 'chat' && route.arg === threadId) {
+        if (!isCustomGrp && route.path === 'chat' && route.arg === threadId) {
           location.hash = '#/chat';
         }
       });
+      const delGrpBtn = body.querySelector('#tm-delete-group');
+      if (delGrpBtn) {
+        delGrpBtn.addEventListener('click', async () => {
+          if (LM.ChatAPI && LM.ChatAPI.isBusy(threadId)) {
+            LM.toast('<span class="tx">' + E(T(inFlightKeyFor(threadId))) + '</span>', 2000);
+            return;
+          }
+          const ok = await LM.confirm({
+            title: T('chat.deleteGroup.title'),
+            text: E(T('chat.deleteGroup.text', { name: title })),
+            ok: T('common.delete')
+          });
+          if (!ok) return;
+          if (LM.ChatAPI) {
+            if (LM.ChatAPI.cancelGroupGeneration) LM.ChatAPI.cancelGroupGeneration(threadId);
+            if (LM.ChatAPI.clearSessionMedia) LM.ChatAPI.clearSessionMedia();
+          }
+          LM.ChatStore.deleteCustomGroup(threadId);
+          if (LM.ChatViews) {
+            LM.ChatViews.resetThreadSearch(threadId);
+            LM.ChatViews.setFocusMessage(null);
+            LM.ChatViews.clearDraftAttachment();
+          }
+          LM.toast('<span class="tx">' + E(T('chat.deleteGroup.done')) + '</span>', 1600);
+          if (route.path === 'chat' && route.arg === threadId) {
+            location.hash = '#/chat';
+          }
+        });
+      }
     });
   }
 
@@ -1367,15 +1850,16 @@
   }
 
   async function handleChatFileSelection(file) {
-    if (route.path !== 'chat' || route.arg !== 'barrett' || !LM.ChatAPI || !LM.ChatViews || !file) return;
+    const tid = route.arg;
+    if (route.path !== 'chat' || !isAiChatThread(tid) || !LM.ChatAPI || !LM.ChatViews || !file) return;
     const res = await LM.ChatAPI.readAndValidateImageFile(file);
     if (!res.ok) {
       LM.ChatViews.setAttachError(res.error || T('chat.attach.errInvalid'));
-      LM.ChatViews.refreshAttachSlot('barrett');
+      LM.ChatViews.refreshAttachSlot(tid);
       return;
     }
     LM.ChatViews.setDraftAttachment(res.attachment);
-    LM.ChatViews.refreshAttachSlot('barrett');
+    LM.ChatViews.refreshAttachSlot(tid);
   }
 
   async function submitChatComposer() {
@@ -1383,7 +1867,8 @@
     const inp = document.getElementById('chat-input');
     if (!inp) return;
     const text = inp.value.trim();
-    const draftAtt = (route.arg === 'barrett' && LM.ChatViews && LM.ChatViews.st)
+    const isAiThread = isAiChatThread(route.arg);
+    const draftAtt = (isAiThread && LM.ChatViews && LM.ChatViews.st)
       ? LM.ChatViews.st.draftAttachment
       : null;
 
@@ -1391,21 +1876,24 @@
 
     if (LM.ChatViews) LM.ChatViews.setFocusMessage(null);
 
-    if (route.arg === 'barrett' && LM.ChatAPI) {
-      if (LM.ChatAPI.isBusy('barrett')) {
-        LM.toast('<span class="tx">' + E(T('chat.err.inFlight')) + '</span>', 2000);
+    if (isAiThread && LM.ChatAPI) {
+      const tid = route.arg;
+      const isGroup = isGroupChatThread(tid);
+      if (!isGroup && LM.ChatAPI.isBusy(tid)) {
+        LM.toast('<span class="tx">' + E(T(inFlightKeyFor(tid))) + '</span>', 2000);
         return;
       }
       if (draftAtt && !draftAtt.consent) {
+        const cTexts = consentTextsFor(tid);
         const ok = await LM.confirm({
-          title: T('chat.attach.consentTitle'),
-          text: E(T('chat.attach.consentText')),
+          title: cTexts.title,
+          text: E(cTexts.text),
           ok: T('chat.attach.consentOk')
         });
         if (!ok) {
           if (LM.ChatViews) {
             LM.ChatViews.setAttachError(T('chat.attach.errConsent'));
-            LM.ChatViews.refreshAttachSlot('barrett');
+            LM.ChatViews.refreshAttachSlot(tid);
           }
           return;
         }
@@ -1417,12 +1905,15 @@
       inp.style.height = 'auto';
       if (LM.ChatViews) {
         LM.ChatViews.clearDraftAttachment();
-        LM.ChatViews.refreshAttachSlot('barrett');
+        LM.ChatViews.refreshAttachSlot(tid);
       }
-      LM.ChatAPI.sendBarrett(
-        text,
-        sendAtt ? { image: sendAtt, previewUrl: sendAtt.previewUrl, explicitConsent: true } : undefined
-      );
+      const sendOpts = sendAtt ? { image: sendAtt, previewUrl: sendAtt.previewUrl, explicitConsent: true } : undefined;
+      if (tid === 'trio') LM.ChatAPI.sendTrio(text, sendOpts);
+      else if (tid === 'duo') LM.ChatAPI.sendDuo(text, sendOpts);
+      else if (tid === 'sean') LM.ChatAPI.sendSean(text, sendOpts);
+      else if (tid === 'chico') LM.ChatAPI.sendChico(text, sendOpts);
+      else if (tid === 'barrett') LM.ChatAPI.sendBarrett(text, sendOpts);
+      else LM.ChatAPI.sendThread(tid, text, sendOpts);
       const nextInp = document.getElementById('chat-input');
       if (nextInp) nextInp.focus();
       return;
@@ -1449,6 +1940,12 @@
   });
 
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !document.getElementById('sheet-scrim') && LM.ChatViews && LM.ChatViews.isMentorProfileOpen && LM.ChatViews.isMentorProfileOpen()) {
+      e.preventDefault();
+      e.stopPropagation();
+      LM.ChatViews.closeMentorProfile();
+      return;
+    }
     if (e.target && e.target.id === 'chat-input' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       submitChatComposer();
@@ -1457,7 +1954,7 @@
       LM.ChatViews.stepSearchMatch(route.arg, e.shiftKey ? -1 : 1);
       LM.ChatViews.refreshFeed(route.arg);
     }
-  });
+  }, true);
 
   document.addEventListener('change', e => {
     if (e.target && e.target.id === 'chat-file-input') {
@@ -1466,7 +1963,7 @@
       if (f) handleChatFileSelection(f);
     } else if (e.target && e.target.id === 'chat-attach-consent' && LM.ChatViews) {
       LM.ChatViews.setDraftConsent(e.target.checked);
-      LM.ChatViews.refreshAttachSlot('barrett');
+      LM.ChatViews.refreshAttachSlot(isAiChatThread(route.arg) ? route.arg : 'barrett');
     }
   });
 
@@ -1478,33 +1975,33 @@
   }
 
   document.addEventListener('dragenter', e => {
-    if (route.path !== 'chat' || route.arg !== 'barrett' || !hasDraggedFiles(e)) return;
+    if (route.path !== 'chat' || !isAiChatThread(route.arg) || !hasDraggedFiles(e)) return;
     e.preventDefault();
     chatDragDepth += 1;
-    const thEl = document.querySelector('.chat-thread[data-thread-id="barrett"]');
+    const thEl = document.querySelector('.chat-thread[data-thread-id="' + route.arg + '"]');
     if (thEl) thEl.classList.add('is-dragover');
   });
 
   document.addEventListener('dragover', e => {
-    if (route.path !== 'chat' || route.arg !== 'barrett' || !hasDraggedFiles(e)) return;
+    if (route.path !== 'chat' || !isAiChatThread(route.arg) || !hasDraggedFiles(e)) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
   });
 
   document.addEventListener('dragleave', e => {
-    if (route.path !== 'chat' || route.arg !== 'barrett') return;
+    if (route.path !== 'chat' || !isAiChatThread(route.arg)) return;
     if (chatDragDepth > 0) chatDragDepth -= 1;
     if (chatDragDepth === 0) {
-      const thEl = document.querySelector('.chat-thread[data-thread-id="barrett"]');
+      const thEl = document.querySelector('.chat-thread[data-thread-id="' + route.arg + '"]');
       if (thEl) thEl.classList.remove('is-dragover');
     }
   });
 
   document.addEventListener('drop', e => {
     chatDragDepth = 0;
-    const thEl = document.querySelector('.chat-thread[data-thread-id="barrett"]');
+    const thEl = document.querySelector('.chat-thread.is-dragover');
     if (thEl) thEl.classList.remove('is-dragover');
-    if (route.path !== 'chat' || route.arg !== 'barrett') return;
+    if (route.path !== 'chat' || !isAiChatThread(route.arg)) return;
     const files = e.dataTransfer && e.dataTransfer.files;
     if (!files || !files.length) return;
     e.preventDefault();
@@ -1521,6 +2018,13 @@
     } else if (e.target && e.target.id === 'chat-input') {
       e.target.style.height = 'auto';
       e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+      if (route.path === 'chat' && route.arg === 'duo' && LM.ChatAPI && LM.ChatAPI.noteDuoUserActivity) {
+        LM.ChatAPI.noteDuoUserActivity();
+      } else if (route.path === 'chat' && route.arg === 'trio' && LM.ChatAPI && LM.ChatAPI.noteTrioUserActivity) {
+        LM.ChatAPI.noteTrioUserActivity();
+      } else if (route.path === 'chat' && LM.ChatStore && LM.ChatStore.isCustomGroup && LM.ChatStore.isCustomGroup(route.arg) && LM.ChatAPI && LM.ChatAPI.noteGroupUserActivity) {
+        LM.ChatAPI.noteGroupUserActivity(route.arg);
+      }
     } else if (e.target && e.target.id === 'chat-global-q' && LM.ChatViews) {
       LM.ChatViews.st.listQuery = e.target.value;
       LM.ChatViews.refreshList();
@@ -1574,6 +2078,14 @@
     }
 
     window.addEventListener('hashchange', navigate);
+    window.addEventListener('popstate', () => {
+      if (LM.ChatViews && LM.ChatViews.isMentorProfileOpen && LM.ChatViews.isMentorProfileOpen()) {
+        const st = window.history && window.history.state;
+        if (!st || st.ascendOverlay !== 'mentor-profile') {
+          LM.ChatViews.closeMentorProfile({ fromPopstate: true });
+        }
+      }
+    });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         const before = LM.Store.get().daily.date;

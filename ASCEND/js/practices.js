@@ -4,7 +4,7 @@ window.LM = window.LM || {};
 (function () {
   const KEY = 'ascend.practice';
 
-  /* Safe, evidence-aligned practice routines for all 28 guides.
+  /* Safe, evidence-aligned practice routines for all guides.
      Note: avoids extreme/unproven structural claims (e.g. adult bone remodeling or excessive TMJ clenching). */
   LM.PRACTICES = {
     'face-jawline': {
@@ -335,6 +335,40 @@ window.LM = window.LM || {};
           phases: ['Shoulders down', 'Lead with elbows', 'Full squeeze'],
           reps: 'Full scapular pull',
           cue: 'Lead every pulling movement with the elbows and shoulder blades rather than shrugging up toward the ears.'
+        }
+      ]
+    },
+    'body-neck-curls': {
+      mode: 'Animated 2D form · Anterior neck flexors',
+      steps: [
+        {
+          title: 'Supine Bench Setup & Neutral Alignment',
+          kind: 'hold',
+          sec: 20,
+          demo: 'neck-curls',
+          phases: ['Bench Setup', 'Curl Up', 'Slow Lower'],
+          reps: 'Neutral start',
+          cue: 'Lie on your back with shoulder blades squarely on the bench and your head extending off the edge at a calm level horizon. Keep jaw relaxed and teeth slightly apart.'
+        },
+        {
+          title: 'Controlled Chin-Tuck Curl',
+          kind: 'reps',
+          sets: 3,
+          repsTarget: 15,
+          sec: 45,
+          demo: 'neck-curls',
+          phases: ['Bench Setup', 'Curl Up', 'Slow Lower'],
+          reps: '2–3 sets × 12–15',
+          cue: 'Start unweighted. Tuck chin slightly first, then curl your head smoothly upward toward your upper chest over ~2 seconds while keeping shoulders flat on the bench.'
+        },
+        {
+          title: 'Slow Eccentric Return & Safety Check',
+          kind: 'hold',
+          sec: 25,
+          demo: 'neck-curls',
+          phases: ['Bench Setup', 'Curl Up', 'Slow Lower'],
+          reps: '2–3s lower · No drop',
+          cue: 'Lower slowly over 2–3 seconds back to horizontal neutral without dropping or hyperextending backward. Stop at once if you feel dizziness, tingling, or sharp pain.'
         }
       ]
     },
@@ -812,6 +846,9 @@ window.LM = window.LM || {};
   };
 
   LM.demoSVG = function (demoId, paused) {
+    if (demoId === 'neck-curls' && LM.NeckCurlDemo) {
+      return LM.NeckCurlDemo.render(null, { phase: 'all', paused: !!paused, animKey: 0 });
+    }
     const d = DEMOS[demoId] || DEMOS['box-breath'];
     const I = LM.I18n;
     const tr = (k, fb) => (I && I.content ? I.content(k, fb) : fb);

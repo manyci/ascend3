@@ -169,6 +169,22 @@ LM.GUIDES = [
   risks: 'Injury risk rises with poor form and ego lifting. Warm up and build gradually. Check with a doctor if you have heart conditions, joint problems, or are returning from injury. Never use steroids or unregulated supplements.'
 },
 {
+  id: 'body-neck-curls', cat: 'body', title: 'Neck Curls', eff: 3, evidence: 'MODERATE',
+  desc: 'Controlled anterior neck flexion to build cervical strength, endurance, and balanced upper-frame support.',
+  improves: 'Anterior neck flexor strength (sternocleidomastoid and deep cervical flexors), neck endurance, and balanced neck-to-shoulder proportions.',
+  mechanism: 'Slow supine flexion against gravity (starting unweighted with bodyweight only) loads the sternocleidomastoid and deep anterior neck flexors across a safe, modest range of motion without excessive compression.',
+  steps: [
+    'Lie supine on a flat bench with your shoulders resting squarely on the pad and your head extending cleanly off the edge in neutral horizontal alignment.',
+    'Keep your jaw relaxed and teeth slightly apart; initiate with a light chin tuck to keep the back of your neck long.',
+    'Curl your chin slowly toward your upper chest over ~2 seconds through a modest, comfortable arc without lifting your shoulders.',
+    'Lower your head slowly back to neutral horizontal over 2–3 seconds under full control—never drop the head or arch backward into hyperextension.',
+    'Start unweighted for 2–3 sets of 12–15 slow, clean reps with at least 48 hours of recovery before adding light resistance.'
+  ],
+  frequency: '2–3 sessions per week with 48h recovery; start bodyweight only',
+  timeline: '3–6 weeks for noticeable strength endurance; gradual muscular fullness over months',
+  risks: 'Stop immediately upon sharp neck pain, dizziness, lightheadedness, numbness, or tingling radiating into shoulders or arms. Avoid without medical clearance if you have cervical disc issues, stenosis, or prior neck injury. Never jerk the head, clench your jaw, drop past neutral into deep extension, or rush into heavy weight.'
+},
+{
   id: 'body-fat', cat: 'body', title: 'Body Composition & Nutrition', eff: 4, evidence: 'STRONG',
   desc: 'Lose fat or build muscle with realistic nutrition basics.',
   improves: 'Body fat level, muscle retention, energy, facial leanness as a side effect of fat loss.',

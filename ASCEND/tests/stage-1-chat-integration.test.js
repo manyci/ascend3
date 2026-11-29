@@ -213,13 +213,19 @@ async function test(name, fn) {
       assert.ok(chatEn.includes('chat.err.rateLimitSec'));
     });
 
-    await test('3. Empty state renders Barrett starter prompts and Chico/Duo honest Stage 2 hint', () => {
+    await test('3. Empty state renders Barrett, Chico, and Duo starter prompts and live hints', () => {
       const { LM } = createEnv({ baseUrl: srv.baseUrl });
       const bHtml = LM.ChatViews.thread('barrett');
       assert.ok(bHtml.includes('data-act="chat-starter"'));
+      assert.ok(bHtml.includes(LM.t('chat.foundationHint')));
       const cHtml = LM.ChatViews.thread('chico');
-      assert.ok(!cHtml.includes('data-act="chat-starter"'));
-      assert.ok(cHtml.includes(LM.t('chat.stage2Hint')));
+      assert.ok(cHtml.includes('data-act="chat-starter"'));
+      assert.ok(cHtml.includes(LM.t('chat.chicoHint')));
+      assert.ok(!cHtml.includes(LM.t('chat.stage2Hint')));
+      const dHtml = LM.ChatViews.thread('duo');
+      assert.ok(dHtml.includes('data-act="chat-starter"'));
+      assert.ok(dHtml.includes(LM.t('chat.duoHint')));
+      assert.ok(!dHtml.includes(LM.t('chat.stage2Hint')));
     });
 
     await test('4. End-to-end send shows loading indicator, blocks duplicate in-flight, persists reply + followUps', async () => {

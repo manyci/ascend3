@@ -7,13 +7,13 @@ window.LM = window.LM || {};
 (function () {
   const KEY = 'ascend.chat.v1';
   const VERSION = 1;
-  const THREAD_IDS = ['barrett', 'chico', 'duo'];
+  const THREAD_IDS = ['barrett', 'chico', 'sean', 'duo', 'trio'];
   const MAX_MESSAGES_PER_THREAD = 400;
 
   LM.CHAT_CHARS = {
     barrett: {
       id: 'barrett',
-      avatar: 'assets/avatars/barrett.jpg',
+      avatar: '/assets/avatars/barrett.jpg',
       accent: 'barrett',
       nameKey: 'chat.char.barrett.name',
       roleKey: 'chat.char.barrett.role',
@@ -21,20 +21,128 @@ window.LM = window.LM || {};
     },
     chico: {
       id: 'chico',
-      avatar: 'assets/avatars/chico.jpg',
+      avatar: '/assets/avatars/chico.jpg',
       accent: 'chico',
       nameKey: 'chat.char.chico.name',
       roleKey: 'chat.char.chico.role',
       descKey: 'chat.char.chico.desc'
     },
+    sean: {
+      id: 'sean',
+      avatar: '/assets/avatars/sean.webp',
+      accent: 'sean',
+      nameKey: 'chat.char.sean.name',
+      roleKey: 'chat.char.sean.role',
+      descKey: 'chat.char.sean.desc'
+    },
     duo: {
       id: 'duo',
-      avatar: 'assets/avatars/duo.jpg',
+      avatar: '/assets/avatars/duo.jpg',
       accent: 'duo',
       nameKey: 'chat.char.duo.name',
       roleKey: 'chat.char.duo.role',
       descKey: 'chat.char.duo.desc'
+    },
+    trio: {
+      id: 'trio',
+      avatar: '/assets/avatars/trio.jpg',
+      accent: 'trio',
+      nameKey: 'chat.char.trio.name',
+      roleKey: 'chat.char.trio.role',
+      descKey: 'chat.char.trio.desc'
     }
+  };
+
+  LM.MENTOR_PROFILES = {
+    barrett: {
+      id: 'barrett',
+      accent: 'barrett',
+      profileEnabled: true,
+      avatar: '/assets/avatars/barrett.jpg',
+      photo: '/assets/avatars/barrett-portrait.png',
+      displayNameKey: 'chat.profile.barrett.displayName',
+      shortNameKey: 'chat.char.barrett.name',
+      roleKey: 'chat.char.barrett.role',
+      statusKey: 'chat.profile.barrett.status',
+      personalityKey: 'chat.profile.barrett.personality',
+      bioKey: 'chat.profile.barrett.bio',
+      quoteKey: 'chat.profile.barrett.quote',
+      interestsKey: 'chat.profile.barrett.interests',
+      specializationsKey: 'chat.profile.barrett.specializations',
+      principlesKey: 'chat.profile.barrett.principles'
+    },
+    chico: {
+      id: 'chico',
+      accent: 'chico',
+      profileEnabled: true,
+      avatar: '/assets/avatars/chico.jpg',
+      photo: '/assets/avatars/chico-portrait.png',
+      displayNameKey: 'chat.profile.chico.displayName',
+      shortNameKey: 'chat.char.chico.name',
+      roleKey: 'chat.char.chico.role',
+      statusKey: 'chat.profile.chico.status',
+      personalityKey: 'chat.profile.chico.personality',
+      bioKey: 'chat.profile.chico.bio',
+      quoteKey: 'chat.profile.chico.quote',
+      interestsKey: 'chat.profile.chico.interests',
+      specializationsKey: 'chat.profile.chico.specializations',
+      principlesKey: 'chat.profile.chico.principles'
+    },
+    sean: {
+      id: 'sean',
+      accent: 'sean',
+      profileEnabled: true,
+      avatar: '/assets/avatars/sean.webp',
+      photo: '/assets/avatars/sean-portrait.png',
+      displayNameKey: 'chat.profile.sean.displayName',
+      shortNameKey: 'chat.char.sean.name',
+      roleKey: 'chat.char.sean.role',
+      statusKey: 'chat.profile.sean.status',
+      personalityKey: 'chat.profile.sean.personality',
+      bioKey: 'chat.profile.sean.bio',
+      quoteKey: 'chat.profile.sean.quote',
+      interestsKey: 'chat.profile.sean.interests',
+      specializationsKey: 'chat.profile.sean.specializations',
+      principlesKey: 'chat.profile.sean.principles'
+    }
+  };
+
+  function tr(key) {
+    return (LM.t && typeof LM.t === 'function') ? LM.t(key) : key;
+  }
+
+  function splitPipeList(val) {
+    if (Array.isArray(val)) return val.map(x => String(x || '').trim()).filter(Boolean);
+    return String(val || '')
+      .split('|')
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+  LM.getMentorProfile = function (id) {
+    const raw = id && LM.MENTOR_PROFILES && LM.MENTOR_PROFILES[id];
+    if (!raw) return null;
+    const interestsRaw = raw.interestsKey ? tr(raw.interestsKey) : '';
+    return {
+      id: raw.id,
+      accent: raw.accent || raw.id,
+      profileEnabled: Boolean(raw.profileEnabled),
+      avatar: raw.avatar,
+      photo: raw.photo || raw.avatar,
+      displayName: raw.displayNameKey ? tr(raw.displayNameKey) : tr(raw.shortNameKey),
+      shortName: raw.shortNameKey ? tr(raw.shortNameKey) : '',
+      role: raw.roleKey ? tr(raw.roleKey) : '',
+      status: raw.statusKey ? tr(raw.statusKey) : '',
+      personality: raw.personalityKey ? tr(raw.personalityKey) : '',
+      bio: raw.bioKey ? tr(raw.bioKey) : '',
+      quote: raw.quoteKey ? tr(raw.quoteKey) : '',
+      interestsLine: interestsRaw,
+      interests: interestsRaw
+        ? interestsRaw.split('·').map(s => s.trim()).filter(Boolean)
+        : [],
+      specializations: raw.specializationsKey ? splitPipeList(tr(raw.specializationsKey)) : [],
+      principles: raw.principlesKey ? splitPipeList(tr(raw.principlesKey)) : []
+    };
   };
 
   let state = null;
@@ -68,6 +176,44 @@ window.LM = window.LM || {};
     };
   }
 
+  const MENTOR_IDS = ['barrett', 'chico', 'sean'];
+  const CUSTOM_GROUP_ID_RE = /^grp_[A-Za-z0-9_-]{3,48}$/;
+
+  function normalizeGroupMembers(rawMembers) {
+    if (!Array.isArray(rawMembers)) return [];
+    const seen = new Set();
+    rawMembers.forEach(m => {
+      const id = typeof m === 'string' ? m.trim().toLowerCase() : '';
+      if (MENTOR_IDS.indexOf(id) >= 0) seen.add(id);
+    });
+    return MENTOR_IDS.filter(id => seen.has(id));
+  }
+
+  function formatGroupMembersNames(members) {
+    const names = normalizeGroupMembers(members).map(id => {
+      const m = LM.CHAT_CHARS && LM.CHAT_CHARS[id];
+      return m && LM.t ? LM.t(m.nameKey) : (id.charAt(0).toUpperCase() + id.slice(1));
+    });
+    if (names.length <= 1) return names[0] || '';
+    if (names.length === 2) {
+      const joinWord = LM.I18n && LM.I18n.lang && LM.I18n.lang() === 'ru' ? ' и ' : ' & ';
+      return names[0] + joinWord + names[1];
+    }
+    const lastJoin = LM.I18n && LM.I18n.lang && LM.I18n.lang() === 'ru' ? ' и ' : ' & ';
+    return names.slice(0, -1).join(', ') + lastJoin + names[names.length - 1];
+  }
+
+  function sanitizeGroupAutonomous(raw) {
+    const validFreq = new Set(['off', 'rare', 'normal', 'active']);
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      freq: typeof src.freq === 'string' && validFreq.has(src.freq) ? src.freq : 'normal',
+      allowInitiative: src.allowInitiative !== false,
+      lastAt: Math.max(0, Number(src.lastAt) || 0),
+      lastTopic: typeof src.lastTopic === 'string' ? src.lastTopic.slice(0, 160) : ''
+    };
+  }
+
   function defaults() {
     return {
       version: VERSION,
@@ -75,28 +221,46 @@ window.LM = window.LM || {};
       threads: {
         barrett: defaultThread(),
         chico: defaultThread(),
-        duo: defaultThread()
+        sean: defaultThread(),
+        duo: defaultThread(),
+        trio: defaultThread()
+      },
+      customGroups: {
+        order: [],
+        byId: {}
       },
       onboarding: {
         completed: false,
-        seen: { barrett: false, chico: false }
+        seen: { barrett: false, chico: false, sean: false }
       },
       memory: {
         sharedEnabled: true,
+        barrettSummary: '',
+        chicoSummary: '',
+        seanSummary: '',
         shared: [],
-        private: { barrett: [], chico: [] },
-        duo: []
+        private: { barrett: [], chico: [], sean: [] },
+        duo: [],
+        trio: []
       },
       settings: {
         barrett: { directness: 75, humor: 55, detail: 65, strictness: 70 },
         chico: { sociability: 80, humor: 75, creativity: 80, detail: 60 },
+        sean: { poise: 80, humor: 60, styleFocus: 85, detail: 65 },
         general: {
           autonomousFreq: 'normal',
           humorFreq: 'normal',
-          allowInitiative: true
+          allowInitiative: true,
+          trioAutonomousFreq: 'normal',
+          trioAllowInitiative: true,
+          showPresets: true
         }
       },
       autonomous: {
+        lastAt: 0,
+        lastTopic: ''
+      },
+      trioAutonomous: {
         lastAt: 0,
         lastTopic: ''
       }
@@ -131,7 +295,7 @@ window.LM = window.LM || {};
     const message = typeof rawErr.message === 'string'
       ? rawErr.message.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, 400)
       : '';
-    return {
+    const out = {
       code: code,
       status: Number(rawErr.status) || 0,
       message: message,
@@ -140,6 +304,16 @@ window.LM = window.LM || {};
       nextRetryAt: Math.max(0, Number(rawErr.nextRetryAt) || 0),
       attempts: Math.max(0, Math.min(20, Number(rawErr.attempts) || 0))
     };
+    if (Array.isArray(rawErr.failedTargets)) {
+      const targets = rawErr.failedTargets
+        .map(t => (t === 'barrett' || t === 'chico' || t === 'sean') ? t : null)
+        .filter(Boolean);
+      if (targets.length) out.failedTargets = Array.from(new Set(targets));
+    }
+    if (rawErr.partialSuccess === true) {
+      out.partialSuccess = true;
+    }
+    return out;
   }
 
   function cleanMessage(raw) {
@@ -150,7 +324,7 @@ window.LM = window.LM || {};
     const attachment = cleanAttachment(raw.attachment);
     if (!text && !attachment) return null;
     const role = raw.role === 'assistant' ? 'assistant' : raw.role === 'system' ? 'system' : 'user';
-    const sender = (raw.sender === 'barrett' || raw.sender === 'chico' || raw.sender === 'user')
+    const sender = (raw.sender === 'barrett' || raw.sender === 'chico' || raw.sender === 'sean' || raw.sender === 'user')
       ? raw.sender
       : (role === 'user' ? 'user' : 'barrett');
     const status = raw.status === 'error' || raw.status === 'sending' ? raw.status : 'sent';
@@ -176,6 +350,15 @@ window.LM = window.LM || {};
           .slice(0, 3);
         if (cleanFollowUps.length) out.followUps = cleanFollowUps;
       }
+      if (raw.fallbackUsed === true) {
+        out.fallbackUsed = true;
+        if (typeof raw.provider === 'string' && raw.provider.trim()) {
+          out.provider = raw.provider.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 48);
+        }
+      }
+      if (raw.autonomous === true) {
+        out.autonomous = true;
+      }
     }
     if (status === 'error') {
       const errObj = cleanError(raw.error);
@@ -187,6 +370,23 @@ window.LM = window.LM || {};
   function cleanTitle(raw) {
     if (typeof raw !== 'string') return '';
     return raw.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim().slice(0, 48);
+  }
+
+  function cleanMemorySummary(raw) {
+    if (typeof raw !== 'string') return '';
+    return raw
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+      .slice(0, 600);
+  }
+
+  function isValidMemorySummary(raw) {
+    const cleaned = cleanMemorySummary(raw);
+    if (cleaned.length < 3) return false;
+    if (/^(?:null|undefined|none|n\/a|\{\}|\[\])$/i.test(cleaned)) return false;
+    return true;
   }
 
   function sanitizeThread(raw) {
@@ -233,25 +433,71 @@ window.LM = window.LM || {};
       if (parsed.onboarding.seen && typeof parsed.onboarding.seen === 'object') {
         d.onboarding.seen.barrett = Boolean(parsed.onboarding.seen.barrett);
         d.onboarding.seen.chico = Boolean(parsed.onboarding.seen.chico);
+        d.onboarding.seen.sean = Boolean(parsed.onboarding.seen.sean);
       }
     }
     if (parsed.memory && typeof parsed.memory === 'object') {
       d.memory.sharedEnabled = parsed.memory.sharedEnabled !== false;
+      d.memory.barrettSummary = cleanMemorySummary(parsed.memory.barrettSummary);
+      d.memory.chicoSummary = cleanMemorySummary(parsed.memory.chicoSummary);
+      d.memory.seanSummary = cleanMemorySummary(parsed.memory.seanSummary);
       if (Array.isArray(parsed.memory.shared)) d.memory.shared = parsed.memory.shared.slice(0, 120);
       if (parsed.memory.private && typeof parsed.memory.private === 'object') {
         if (Array.isArray(parsed.memory.private.barrett)) d.memory.private.barrett = parsed.memory.private.barrett.slice(0, 120);
         if (Array.isArray(parsed.memory.private.chico)) d.memory.private.chico = parsed.memory.private.chico.slice(0, 120);
+        if (Array.isArray(parsed.memory.private.sean)) d.memory.private.sean = parsed.memory.private.sean.slice(0, 120);
       }
       if (Array.isArray(parsed.memory.duo)) d.memory.duo = parsed.memory.duo.slice(0, 120);
+      if (Array.isArray(parsed.memory.trio)) d.memory.trio = parsed.memory.trio.slice(0, 120);
     }
     if (parsed.settings && typeof parsed.settings === 'object') {
       if (parsed.settings.barrett) Object.assign(d.settings.barrett, parsed.settings.barrett);
       if (parsed.settings.chico) Object.assign(d.settings.chico, parsed.settings.chico);
-      if (parsed.settings.general) Object.assign(d.settings.general, parsed.settings.general);
+      if (parsed.settings.sean) Object.assign(d.settings.sean, parsed.settings.sean);
+      if (parsed.settings.general && typeof parsed.settings.general === 'object') {
+        Object.assign(d.settings.general, parsed.settings.general);
+      }
     }
+    const validFreq = new Set(['off', 'rare', 'normal', 'active']);
+    if (!validFreq.has(d.settings.general.autonomousFreq)) {
+      d.settings.general.autonomousFreq = 'normal';
+    }
+    d.settings.general.allowInitiative = d.settings.general.allowInitiative !== false;
+    if (!validFreq.has(d.settings.general.trioAutonomousFreq)) {
+      d.settings.general.trioAutonomousFreq = 'normal';
+    }
+    d.settings.general.trioAllowInitiative = d.settings.general.trioAllowInitiative !== false;
+    d.settings.general.showPresets = d.settings.general.showPresets !== false;
     if (parsed.autonomous && typeof parsed.autonomous === 'object') {
       d.autonomous.lastAt = Math.max(0, Number(parsed.autonomous.lastAt) || 0);
       d.autonomous.lastTopic = typeof parsed.autonomous.lastTopic === 'string' ? parsed.autonomous.lastTopic.slice(0, 160) : '';
+    }
+    if (parsed.trioAutonomous && typeof parsed.trioAutonomous === 'object') {
+      d.trioAutonomous.lastAt = Math.max(0, Number(parsed.trioAutonomous.lastAt) || 0);
+      d.trioAutonomous.lastTopic = typeof parsed.trioAutonomous.lastTopic === 'string' ? parsed.trioAutonomous.lastTopic.slice(0, 160) : '';
+    }
+    if (parsed.customGroups && typeof parsed.customGroups === 'object') {
+      const rawOrder = Array.isArray(parsed.customGroups.order) ? parsed.customGroups.order : [];
+      const rawById = parsed.customGroups.byId && typeof parsed.customGroups.byId === 'object' ? parsed.customGroups.byId : {};
+      const seenIds = new Set();
+      rawOrder.forEach(rawId => {
+        const gid = typeof rawId === 'string' ? rawId.trim() : '';
+        if (!CUSTOM_GROUP_ID_RE.test(gid) || seenIds.has(gid)) return;
+        const rawGrp = rawById[gid];
+        if (!rawGrp || typeof rawGrp !== 'object') return;
+        const members = normalizeGroupMembers(rawGrp.members);
+        if (members.length < 2) return;
+        seenIds.add(gid);
+        d.customGroups.order.push(gid);
+        d.customGroups.byId[gid] = {
+          id: gid,
+          members: members,
+          defaultTitle: cleanTitle(rawGrp.defaultTitle) || '',
+          createdAt: Math.max(0, Number(rawGrp.createdAt) || Date.now()),
+          autonomous: sanitizeGroupAutonomous(rawGrp.autonomous)
+        };
+        d.threads[gid] = sanitizeThread(parsed.threads && parsed.threads[gid]);
+      });
     }
     return d;
   }
@@ -266,8 +512,11 @@ window.LM = window.LM || {};
       }
       state = sanitize(JSON.parse(raw));
       let recovered = false;
-      THREAD_IDS.forEach(id => {
-        state.threads[id].messages.forEach(m => {
+      const allIds = THREAD_IDS.concat(state.customGroups ? state.customGroups.order : []);
+      allIds.forEach(id => {
+        const th = state.threads[id];
+        if (!th || !Array.isArray(th.messages)) return;
+        th.messages.forEach(m => {
           if (m.status === 'sending') {
             m.status = 'error';
             m.error = cleanError({ code: 'INTERRUPTED', retryable: true, attempts: 0 });
@@ -306,9 +555,97 @@ window.LM = window.LM || {};
     KEY: KEY,
     VERSION: VERSION,
     THREAD_IDS: THREAD_IDS.slice(),
+    MENTOR_IDS: MENTOR_IDS.slice(),
+
+    isCustomGroup(id) {
+      const s = ensureLoaded();
+      return Boolean(id && s.customGroups && s.customGroups.byId && s.customGroups.byId[id]);
+    },
+
+    isGroupThread(id) {
+      return id === 'duo' || id === 'trio' || this.isCustomGroup(id);
+    },
 
     isValidThread(id) {
-      return THREAD_IDS.indexOf(id) >= 0;
+      return THREAD_IDS.indexOf(id) >= 0 || this.isCustomGroup(id);
+    },
+
+    getAllThreadIds() {
+      const s = ensureLoaded();
+      const customOrder = s.customGroups && Array.isArray(s.customGroups.order) ? s.customGroups.order : [];
+      return THREAD_IDS.concat(customOrder);
+    },
+
+    getGroupMembers(id) {
+      if (id === 'duo') return ['barrett', 'chico'];
+      if (id === 'trio') return ['barrett', 'chico', 'sean'];
+      const s = ensureLoaded();
+      const grp = id && s.customGroups && s.customGroups.byId && s.customGroups.byId[id];
+      return grp && Array.isArray(grp.members) ? grp.members.slice() : [];
+    },
+
+    getThreadMeta(id) {
+      if (LM.CHAT_CHARS[id]) return LM.CHAT_CHARS[id];
+      const s = ensureLoaded();
+      const grp = id && s.customGroups && s.customGroups.byId && s.customGroups.byId[id];
+      if (!grp) return null;
+      const members = grp.members.slice();
+      const firstId = members[0] || 'barrett';
+      const firstChar = LM.CHAT_CHARS[firstId] || LM.CHAT_CHARS.barrett;
+      const membersLabel = formatGroupMembersNames(members);
+      return {
+        id: grp.id,
+        isCustomGroup: true,
+        members: members,
+        avatar: firstChar.avatar,
+        accent: firstChar.accent,
+        title: grp.defaultTitle || membersLabel,
+        roleText: tr('chat.customGroup.rolePattern').replace('{members}', membersLabel),
+        descText: tr('chat.customGroup.descPattern').replace('{members}', membersLabel)
+      };
+    },
+
+    createCustomGroup(opts) {
+      opts = opts || {};
+      const members = normalizeGroupMembers(opts.members);
+      if (members.length < 2) return null;
+      const cleanedTitle = cleanTitle(opts.title);
+      const id = genId('grp');
+      const fallbackTitle = formatGroupMembersNames(members);
+      this.update(s => {
+        if (!s.customGroups || typeof s.customGroups !== 'object') s.customGroups = { order: [], byId: {} };
+        if (!Array.isArray(s.customGroups.order)) s.customGroups.order = [];
+        if (!s.customGroups.byId || typeof s.customGroups.byId !== 'object') s.customGroups.byId = {};
+        s.customGroups.order.unshift(id);
+        s.customGroups.byId[id] = {
+          id: id,
+          members: members,
+          defaultTitle: cleanedTitle || '',
+          createdAt: Date.now(),
+          autonomous: sanitizeGroupAutonomous(null)
+        };
+        s.threads[id] = defaultThread();
+        if (cleanedTitle) s.threads[id].customTitle = cleanedTitle;
+      });
+      return {
+        id: id,
+        members: members,
+        title: cleanedTitle || fallbackTitle
+      };
+    },
+
+    deleteCustomGroup(threadId) {
+      if (!this.isCustomGroup(threadId)) return false;
+      this.update(s => {
+        if (s.customGroups && Array.isArray(s.customGroups.order)) {
+          s.customGroups.order = s.customGroups.order.filter(id => id !== threadId);
+        }
+        if (s.customGroups && s.customGroups.byId) {
+          delete s.customGroups.byId[threadId];
+        }
+        if (s.threads) delete s.threads[threadId];
+      });
+      return true;
     },
 
     get() {
@@ -337,6 +674,217 @@ window.LM = window.LM || {};
       return ensureLoaded().clientId;
     },
 
+    isSharedMemoryEnabled() {
+      const s = ensureLoaded();
+      return Boolean(s.memory && s.memory.sharedEnabled !== false);
+    },
+
+    setSharedMemoryEnabled(enabled) {
+      const next = Boolean(enabled);
+      this.update(s => {
+        if (!s.memory || typeof s.memory !== 'object') s.memory = defaults().memory;
+        s.memory.sharedEnabled = next;
+      });
+      return next;
+    },
+
+    getBarrettSummary() {
+      const s = ensureLoaded();
+      return s.memory && typeof s.memory.barrettSummary === 'string'
+        ? cleanMemorySummary(s.memory.barrettSummary)
+        : '';
+    },
+
+    setBarrettSummary(raw) {
+      if (!isValidMemorySummary(raw)) return false;
+      const cleaned = cleanMemorySummary(raw);
+      this.update(s => {
+        if (!s.memory || typeof s.memory !== 'object') s.memory = defaults().memory;
+        s.memory.barrettSummary = cleaned;
+      });
+      return true;
+    },
+
+    clearBarrettSummary() {
+      this.update(s => {
+        if (!s.memory || typeof s.memory !== 'object') s.memory = defaults().memory;
+        s.memory.barrettSummary = '';
+      });
+    },
+
+    getChicoSummary() {
+      const s = ensureLoaded();
+      return s.memory && typeof s.memory.chicoSummary === 'string'
+        ? cleanMemorySummary(s.memory.chicoSummary)
+        : '';
+    },
+
+    setChicoSummary(raw) {
+      if (!isValidMemorySummary(raw)) return false;
+      const cleaned = cleanMemorySummary(raw);
+      this.update(s => {
+        if (!s.memory || typeof s.memory !== 'object') s.memory = defaults().memory;
+        s.memory.chicoSummary = cleaned;
+      });
+      return true;
+    },
+
+    clearChicoSummary() {
+      this.update(s => {
+        if (!s.memory || typeof s.memory !== 'object') s.memory = defaults().memory;
+        s.memory.chicoSummary = '';
+      });
+    },
+
+    getSeanSummary() {
+      const s = ensureLoaded();
+      return s.memory && typeof s.memory.seanSummary === 'string'
+        ? cleanMemorySummary(s.memory.seanSummary)
+        : '';
+    },
+
+    setSeanSummary(raw) {
+      if (!isValidMemorySummary(raw)) return false;
+      const cleaned = cleanMemorySummary(raw);
+      this.update(s => {
+        if (!s.memory || typeof s.memory !== 'object') s.memory = defaults().memory;
+        s.memory.seanSummary = cleaned;
+      });
+      return true;
+    },
+
+    clearSeanSummary() {
+      this.update(s => {
+        if (!s.memory || typeof s.memory !== 'object') s.memory = defaults().memory;
+        s.memory.seanSummary = '';
+      });
+    },
+
+    getDuoAutonomousConfig() {
+      const s = ensureLoaded();
+      const g = (s.settings && s.settings.general) || {};
+      const auto = s.autonomous || {};
+      const validFreq = new Set(['off', 'rare', 'normal', 'active']);
+      const freq = validFreq.has(g.autonomousFreq) ? g.autonomousFreq : 'normal';
+      return {
+        freq: freq,
+        allowInitiative: g.allowInitiative !== false,
+        lastAt: Math.max(0, Number(auto.lastAt) || 0),
+        lastTopic: typeof auto.lastTopic === 'string' ? auto.lastTopic : ''
+      };
+    },
+
+    setDuoAutonomousConfig(patch) {
+      if (!patch || typeof patch !== 'object') return this.getDuoAutonomousConfig();
+      const validFreq = new Set(['off', 'rare', 'normal', 'active']);
+      this.update(s => {
+        if (!s.settings || typeof s.settings !== 'object') s.settings = defaults().settings;
+        if (!s.settings.general || typeof s.settings.general !== 'object') s.settings.general = defaults().settings.general;
+        if (typeof patch.freq === 'string' && validFreq.has(patch.freq)) {
+          s.settings.general.autonomousFreq = patch.freq;
+        }
+        if (patch.allowInitiative !== undefined) {
+          s.settings.general.allowInitiative = Boolean(patch.allowInitiative);
+        }
+      });
+      return this.getDuoAutonomousConfig();
+    },
+
+    recordDuoAutonomous(topic) {
+      this.update(s => {
+        if (!s.autonomous || typeof s.autonomous !== 'object') s.autonomous = { lastAt: 0, lastTopic: '' };
+        s.autonomous.lastAt = Date.now();
+        if (typeof topic === 'string') {
+          s.autonomous.lastTopic = topic.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 160);
+        }
+      }, true);
+    },
+
+    getTrioAutonomousConfig() {
+      const s = ensureLoaded();
+      const g = (s.settings && s.settings.general) || {};
+      const auto = s.trioAutonomous || {};
+      const validFreq = new Set(['off', 'rare', 'normal', 'active']);
+      const freq = validFreq.has(g.trioAutonomousFreq) ? g.trioAutonomousFreq : 'normal';
+      return {
+        freq: freq,
+        allowInitiative: g.trioAllowInitiative !== false,
+        lastAt: Math.max(0, Number(auto.lastAt) || 0),
+        lastTopic: typeof auto.lastTopic === 'string' ? auto.lastTopic : ''
+      };
+    },
+
+    setTrioAutonomousConfig(patch) {
+      if (!patch || typeof patch !== 'object') return this.getTrioAutonomousConfig();
+      const validFreq = new Set(['off', 'rare', 'normal', 'active']);
+      this.update(s => {
+        if (!s.settings || typeof s.settings !== 'object') s.settings = defaults().settings;
+        if (!s.settings.general || typeof s.settings.general !== 'object') s.settings.general = defaults().settings.general;
+        if (typeof patch.freq === 'string' && validFreq.has(patch.freq)) {
+          s.settings.general.trioAutonomousFreq = patch.freq;
+        }
+        if (patch.allowInitiative !== undefined) {
+          s.settings.general.trioAllowInitiative = Boolean(patch.allowInitiative);
+        }
+      });
+      return this.getTrioAutonomousConfig();
+    },
+
+    recordTrioAutonomous(topic) {
+      this.update(s => {
+        if (!s.trioAutonomous || typeof s.trioAutonomous !== 'object') s.trioAutonomous = { lastAt: 0, lastTopic: '' };
+        s.trioAutonomous.lastAt = Date.now();
+        if (typeof topic === 'string') {
+          s.trioAutonomous.lastTopic = topic.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 160);
+        }
+      }, true);
+    },
+
+    getGroupAutonomousConfig(threadId) {
+      if (threadId === 'duo') return this.getDuoAutonomousConfig();
+      if (threadId === 'trio') return this.getTrioAutonomousConfig();
+      const s = ensureLoaded();
+      const grp = threadId && s.customGroups && s.customGroups.byId && s.customGroups.byId[threadId];
+      if (!grp) return { freq: 'normal', allowInitiative: true, lastAt: 0, lastTopic: '' };
+      return sanitizeGroupAutonomous(grp.autonomous);
+    },
+
+    setGroupAutonomousConfig(threadId, patch) {
+      if (threadId === 'duo') return this.setDuoAutonomousConfig(patch);
+      if (threadId === 'trio') return this.setTrioAutonomousConfig(patch);
+      if (!this.isCustomGroup(threadId) || !patch || typeof patch !== 'object') {
+        return this.getGroupAutonomousConfig(threadId);
+      }
+      const validFreq = new Set(['off', 'rare', 'normal', 'active']);
+      this.update(s => {
+        const grp = s.customGroups && s.customGroups.byId && s.customGroups.byId[threadId];
+        if (!grp) return;
+        grp.autonomous = sanitizeGroupAutonomous(grp.autonomous);
+        if (typeof patch.freq === 'string' && validFreq.has(patch.freq)) {
+          grp.autonomous.freq = patch.freq;
+        }
+        if (patch.allowInitiative !== undefined) {
+          grp.autonomous.allowInitiative = Boolean(patch.allowInitiative);
+        }
+      });
+      return this.getGroupAutonomousConfig(threadId);
+    },
+
+    recordGroupAutonomous(threadId, topic) {
+      if (threadId === 'duo') { this.recordDuoAutonomous(topic); return; }
+      if (threadId === 'trio') { this.recordTrioAutonomous(topic); return; }
+      if (!this.isCustomGroup(threadId)) return;
+      this.update(s => {
+        const grp = s.customGroups && s.customGroups.byId && s.customGroups.byId[threadId];
+        if (!grp) return;
+        grp.autonomous = sanitizeGroupAutonomous(grp.autonomous);
+        grp.autonomous.lastAt = Date.now();
+        if (typeof topic === 'string') {
+          grp.autonomous.lastTopic = topic.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 160);
+        }
+      }, true);
+    },
+
     getThread(id) {
       const s = ensureLoaded();
       return this.isValidThread(id) ? s.threads[id] : null;
@@ -351,20 +899,29 @@ window.LM = window.LM || {};
       const th = this.getThread(id);
       if (!th) return '';
       if (th.customTitle) return th.customTitle;
-      const meta = LM.CHAT_CHARS[id];
-      return meta && LM.t ? LM.t(meta.nameKey) : id;
+      const meta = this.getThreadMeta(id);
+      if (meta && meta.isCustomGroup) {
+        return meta.title || formatGroupMembersNames(meta.members);
+      }
+      return meta && meta.nameKey && LM.t ? LM.t(meta.nameKey) : id;
     },
 
     listThreads() {
       const s = ensureLoaded();
-      return THREAD_IDS.map(id => {
+      return this.getAllThreadIds().map(id => {
         const th = s.threads[id];
+        const meta = this.getThreadMeta(id);
         const last = th.messages.length ? th.messages[th.messages.length - 1] : null;
+        const title = th.customTitle || (meta && meta.isCustomGroup
+          ? (meta.title || formatGroupMembersNames(meta.members))
+          : (meta && meta.nameKey && LM.t ? LM.t(meta.nameKey) : id));
         return {
           id: id,
-          meta: LM.CHAT_CHARS[id],
+          meta: meta,
+          isCustomGroup: Boolean(meta && meta.isCustomGroup),
+          members: meta && meta.members ? meta.members.slice() : null,
           thread: th,
-          title: th.customTitle || (LM.t ? LM.t(LM.CHAT_CHARS[id].nameKey) : id),
+          title: title,
           archived: Boolean(th.archived),
           pinnedCount: Array.isArray(th.pinnedIds) ? th.pinnedIds.length : 0,
           lastMessage: last,
@@ -536,7 +1093,7 @@ window.LM = window.LM || {};
       const q = String(query || '').trim().toLowerCase();
       if (!q) return [];
       const s = ensureLoaded();
-      const ids = opts.threadId ? (this.isValidThread(opts.threadId) ? [opts.threadId] : []) : THREAD_IDS;
+      const ids = opts.threadId ? (this.isValidThread(opts.threadId) ? [opts.threadId] : []) : this.getAllThreadIds();
       const includeArchived = opts.includeArchived !== false;
       const results = [];
       ids.forEach(tid => {
@@ -562,9 +1119,29 @@ window.LM = window.LM || {};
       });
     },
 
+    getShowPresets() {
+      const s = ensureLoaded();
+      return !(s.settings && s.settings.general && s.settings.general.showPresets === false);
+    },
+
+    setShowPresets(val) {
+      const next = Boolean(val);
+      this.update(s => {
+        if (!s.settings) s.settings = {};
+        if (!s.settings.general) s.settings.general = {};
+        s.settings.general.showPresets = next;
+      });
+      return next;
+    },
+
     totalUnread() {
       const s = ensureLoaded();
-      return THREAD_IDS.reduce((sum, id) => sum + (s.threads[id].archived ? 0 : (s.threads[id].unread || 0)), 0);
+      const showPresets = !(s.settings && s.settings.general && s.settings.general.showPresets === false);
+      return this.getAllThreadIds().reduce((sum, id) => {
+        if (!showPresets && (id === 'duo' || id === 'trio')) return sum;
+        const th = s.threads[id];
+        return sum + (!th || th.archived ? 0 : (th.unread || 0));
+      }, 0);
     },
 
     clearThread(threadId) {

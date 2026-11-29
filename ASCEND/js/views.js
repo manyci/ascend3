@@ -10,34 +10,35 @@ window.LM = window.LM || {};
   const dowList = () => [0, 1, 2, 3, 4, 5, 6].map(i => T('progress.dow.' + i));
 
   const GUIDE_PHOTO = {
-    'face-jawline': 'assets/cats/face.jpg',
-    'face-puffiness': 'assets/cats/health.jpg',
-    'face-tongue': 'assets/guides/sleep-linen.jpg',
-    'face-smile': 'assets/guides/dental-smile.jpg',
-    'skin-sunscreen': 'assets/guides/skincare-spf.jpg',
-    'skin-routine': 'assets/cats/skin.jpg',
-    'skin-retinoid': 'assets/cats/hair.jpg',
-    'skin-acne': 'assets/cats/health.jpg',
-    'hair-care': 'assets/cats/hair.jpg',
-    'hair-scalp': 'assets/cats/skin.jpg',
-    'hair-loss': 'assets/guides/skincare-spf.jpg',
-    'hair-style': 'assets/cats/grooming.jpg',
-    'body-posture': 'assets/guides/posture-rings.jpg',
-    'body-strength': 'assets/cats/body.jpg',
-    'body-fat': 'assets/guides/nutrition-bowl.jpg',
-    'body-walk': 'assets/guides/running-track.jpg',
-    'style-fit': 'assets/cats/style.jpg',
-    'style-palette': 'assets/guides/tailor-shirt.jpg',
-    'style-proportions': 'assets/cats/body.jpg',
-    'style-care': 'assets/guides/running-track.jpg',
-    'groom-beard': 'assets/cats/grooming.jpg',
-    'groom-brows': 'assets/cats/face.jpg',
-    'groom-scent': 'assets/guides/fragrance-wood.jpg',
-    'groom-hands': 'assets/cats/skin.jpg',
-    'health-sleep': 'assets/guides/sleep-linen.jpg',
-    'health-hydration': 'assets/cats/health.jpg',
-    'health-smoke': 'assets/guides/running-track.jpg',
-    'health-mind': 'assets/guides/nutrition-bowl.jpg'
+    'face-jawline': '/assets/cats/face.jpg',
+    'face-puffiness': '/assets/cats/health.jpg',
+    'face-tongue': '/assets/guides/sleep-linen.jpg',
+    'face-smile': '/assets/guides/dental-smile.jpg',
+    'skin-sunscreen': '/assets/guides/skincare-spf.jpg',
+    'skin-routine': '/assets/cats/skin.jpg',
+    'skin-retinoid': '/assets/cats/hair.jpg',
+    'skin-acne': '/assets/cats/health.jpg',
+    'hair-care': '/assets/cats/hair.jpg',
+    'hair-scalp': '/assets/cats/skin.jpg',
+    'hair-loss': '/assets/guides/skincare-spf.jpg',
+    'hair-style': '/assets/cats/grooming.jpg',
+    'body-posture': '/assets/guides/posture-rings.jpg',
+    'body-strength': '/assets/cats/body.jpg',
+    'body-neck-curls': '/assets/cats/body.jpg',
+    'body-fat': '/assets/guides/nutrition-bowl.jpg',
+    'body-walk': '/assets/guides/running-track.jpg',
+    'style-fit': '/assets/cats/style.jpg',
+    'style-palette': '/assets/guides/tailor-shirt.jpg',
+    'style-proportions': '/assets/cats/body.jpg',
+    'style-care': '/assets/guides/running-track.jpg',
+    'groom-beard': '/assets/cats/grooming.jpg',
+    'groom-brows': '/assets/cats/face.jpg',
+    'groom-scent': '/assets/guides/fragrance-wood.jpg',
+    'groom-hands': '/assets/cats/skin.jpg',
+    'health-sleep': '/assets/guides/sleep-linen.jpg',
+    'health-hydration': '/assets/cats/health.jpg',
+    'health-smoke': '/assets/guides/running-track.jpg',
+    'health-mind': '/assets/guides/nutrition-bowl.jpg'
   };
 
   const V = LM.Views = {
@@ -51,6 +52,7 @@ window.LM = window.LM || {};
       gdStep: {},
       gdView: {},
       gdPhase: {},
+      gdPaused: {},
       gdAnimKey: 0,
       pr: null
     },
@@ -89,7 +91,7 @@ window.LM = window.LM || {};
 
     return '' +
       '<section class="home-hero">' +
-        '<img class="home-hero-portrait" src="design-reference/barrett/barrett-01.png" alt="" aria-hidden="true" onerror="this.remove()">' +
+        '<img class="home-hero-portrait" src="/assets/avatars/barrett-portrait.png" alt="" aria-hidden="true" onerror="this.remove()">' +
         '<div class="home-hero-canvas" aria-hidden="true"></div>' +
         '<div class="home-hero-top">' +
           '<span class="home-word">ASCEND</span>' +
@@ -176,7 +178,7 @@ window.LM = window.LM || {};
         const items = LM.GUIDES.filter(g => g.cat === c.id);
         const studiedN = items.filter(g => !!s.studied[g.id]).length;
         return '<button class="card catcard" data-act="gcat" data-cat="' + c.id + '">' +
-          '<img class="catcard-img" src="assets/cats/' + E(c.id) + '.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' +
+          '<img class="catcard-img" src="/assets/cats/' + E(c.id) + '.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' +
           '<span class="catcard-scrim" aria-hidden="true"></span>' +
           '<span class="catcard-txt">' +
             '<span class="catcard-t-row"><span class="catcard-t">' + E(LM.catLabel(c)) + '</span><span class="catcard-cnt" title="' + E(T('guides.catMeta', { total: items.length, studied: studiedN })) + '">' + studiedN + '/' + items.length + '</span></span>' +
@@ -206,7 +208,7 @@ window.LM = window.LM || {};
       const pr = LM.guidePractice(g.id), pStats = LM.PracticeStore.stats(g.id);
       const dur = pr ? pr.durationLabel : T('common.minUnit', { m: 2 });
       const stepCount = pr ? pr.steps.length : g.steps.length;
-      const photoSrc = GUIDE_PHOTO[g.id] || ('assets/cats/' + g.cat + '.jpg');
+      const photoSrc = GUIDE_PHOTO[g.id] || ('/assets/cats/' + g.cat + '.jpg');
       return '<div class="card gitem gitem-photo">' +
         '<img class="gitem-img" src="' + E(photoSrc) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' +
         '<span class="gitem-scrim" aria-hidden="true"></span>' +
@@ -260,10 +262,13 @@ window.LM = window.LM || {};
       : T('guide.startPractice', { dur: pr ? pr.durationLabel : T('common.minUnit', { m: 2 }) });
 
     const isRichGuide = !!(curStep.rig && LM.DemoEngine && LM.DemoEngine.hasRich(curStep.rig.id));
+    const isNeckCurlCanvas = !!(LM.NeckCurlDemo && LM.NeckCurlDemo.hasCanvasDemo(curStep));
+    const hasStageControls = isRichGuide || isNeckCurlCanvas;
     const viewsList = isRichGuide ? LM.DemoEngine.viewsFor(curStep) : ['front'];
     const curView = isRichGuide && LM.DemoEngine.resolveView ? LM.DemoEngine.resolveView(curStep, V.st.gdView[g.id]) : viewsList[0];
     const rawPhase = V.st.gdPhase[g.id];
     const curPhase = (rawPhase === 0 || rawPhase === 1 || rawPhase === 2) ? rawPhase : 'all';
+    const gdPaused = !!(V.st.gdPaused && V.st.gdPaused[g.id]);
     const stepDurTag = st => {
       if (st.kind === 'reps') return st.reps;
       return st.sec > 0 ? T('common.secShort', { s: st.sec }) : T('guide.selfPaced');
@@ -275,16 +280,23 @@ window.LM = window.LM || {};
 
     const stageHTML = isRichGuide
       ? LM.DemoEngine.render(curStep, { view: curView, phase: curPhase, paused: false, animKey: V.st.gdAnimKey })
-      : LM.demoSVG(curStep.demo, false);
+      : isNeckCurlCanvas
+        ? LM.NeckCurlDemo.render(curStep, { phase: curPhase, paused: gdPaused, animKey: V.st.gdAnimKey })
+        : LM.demoSVG(curStep.demo, false);
 
-    const richControlsHTML = isRichGuide ? (
+    const richControlsHTML = hasStageControls ? (
       '<div class="demo-controls-bar">' +
-        (viewsList.length > 1
+        (isRichGuide && viewsList.length > 1
           ? '<div class="demo-angle-seg">' + viewsList.map(vw =>
               '<button type="button" class="' + (vw === curView ? 'on' : '') + '" data-act="gd-view" data-id="' + g.id + '" data-view="' + vw + '">' + E(T(vw === 'front' ? 'demo.viewFront' : 'demo.viewProfile')) + '</button>'
             ).join('') + '</div>'
           : '<span></span>') +
-        '<button type="button" class="demo-replay-btn" data-act="gd-replay" data-id="' + g.id + '">' + I('refresh', { size: 13 }) + ' ' + E(T('demo.replay')) + '</button>' +
+        '<div class="demo-stage-acts">' +
+          '<button type="button" class="demo-replay-btn" data-act="gd-replay" data-id="' + g.id + '">' + I('refresh', { size: 13 }) + ' ' + E(T('demo.replay')) + '</button>' +
+          (isNeckCurlCanvas
+            ? '<button type="button" class="demo-pause-btn" id="gd-nc-toggle" data-act="gd-nc-toggle" data-id="' + g.id + '" aria-label="' + E(gdPaused ? T('practice.resume') : T('practice.pause')) + '">' + (gdPaused ? playSVG : pauseSVG) + '</button>'
+            : '') +
+        '</div>' +
       '</div>' +
       (curStep.phases && curStep.phases.length
         ? '<div class="demo-phases">' +
@@ -296,7 +308,7 @@ window.LM = window.LM || {};
         : '')
     ) : '';
 
-    const phaseBadgeHTML = (isRichGuide && curPhase !== 'all' && curStep.phases && curStep.phases[curPhase])
+    const phaseBadgeHTML = (hasStageControls && curPhase !== 'all' && curStep.phases && curStep.phases[curPhase])
       ? '<div class="pr-phase-active">' + E(T('demo.activePhase')) + ': <b>' + E(curStep.phases[curPhase]) + '</b></div>'
       : '';
 
@@ -312,7 +324,7 @@ window.LM = window.LM || {};
           '<button class="btn pill gd-start-btn" data-act="practice-start" data-id="' + g.id + '">' + playSVG + ' ' + E(startLabel) + '</button>' +
         '</div>' +
         '<div class="gd-body">' +
-          '<div class="card gd-demo-card' + (isRichGuide ? ' is-rich' : '') + '">' +
+          '<div class="card gd-demo-card' + (hasStageControls ? ' is-rich' : '') + (isNeckCurlCanvas ? ' is-nc' : '') + '">' +
             '<div class="gd-demo-hd"><div><div class="gd-demo-k">' + E(T('guide.demoTitle')) + '</div><div class="gd-demo-m">' + E(pr ? pr.mode : '') + '</div></div><span class="tag">' + E(stepDurTag(curStep) + (curStep.kind !== 'reps' && curStep.reps ? ' · ' + curStep.reps : '')) + '</span></div>' +
             stageHTML +
             richControlsHTML +
@@ -387,6 +399,8 @@ window.LM = window.LM || {};
     const idx = Math.max(0, Math.min(st.step, steps.length - 1));
     const step = steps[idx];
     const isRich = !!(step.rig && LM.DemoEngine && LM.DemoEngine.hasRich(step.rig.id));
+    const isNeckCurlCanvas = !!(LM.NeckCurlDemo && LM.NeckCurlDemo.hasCanvasDemo(step));
+    const hasStageControls = isRich || isNeckCurlCanvas;
     const segs = steps.map((_, i) => '<i class="' + (i < idx ? 'done' : i === idx ? 'cur' : '') + '"></i>').join('');
 
     /* ─── Unified Practice Screen (shared layout for face-jawline, 3 pilot guides, and fallback guides) ─── */
@@ -395,7 +409,9 @@ window.LM = window.LM || {};
     const curPhase = st.phase === 0 || st.phase === 1 || st.phase === 2 ? st.phase : 'all';
     const stageHTML = isRich
       ? LM.DemoEngine.render(step, { view: curView, phase: curPhase, paused: st.paused, animKey: st.animKey })
-      : LM.demoSVG(step.demo, st.paused);
+      : isNeckCurlCanvas
+        ? LM.NeckCurlDemo.render(step, { phase: curPhase, paused: st.paused, animKey: st.animKey })
+        : LM.demoSVG(step.demo, st.paused);
 
     const isReps = step.kind === 'reps';
     const isTimed = !isReps && step.sec > 0;
@@ -471,9 +487,9 @@ window.LM = window.LM || {};
         '</div>';
     }
 
-    const stageControlsHTML = isRich ? (
+    const stageControlsHTML = hasStageControls ? (
       '<div class="demo-controls-bar">' +
-        (viewsList.length > 1
+        (isRich && viewsList.length > 1
           ? '<div class="demo-angle-seg">' + viewsList.map(vw =>
               '<button type="button" class="' + (vw === curView ? 'on' : '') + '" data-act="pr-view" data-view="' + vw + '">' + E(T(vw === 'front' ? 'demo.viewFront' : 'demo.viewProfile')) + '</button>'
             ).join('') + '</div>'
@@ -493,7 +509,7 @@ window.LM = window.LM || {};
         : '')
     ) : '';
 
-    const activePhaseNote = (isRich && step.phases && step.phases.length)
+    const activePhaseNote = (hasStageControls && step.phases && step.phases.length)
       ? '<div class="pr-phase-active">' + E(T('demo.activePhase')) + ': <b>' + E(curPhase === 'all' ? T('demo.phaseAll') : step.phases[curPhase]) + '</b></div>'
       : '';
 

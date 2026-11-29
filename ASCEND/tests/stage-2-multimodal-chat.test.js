@@ -6,7 +6,7 @@
    4. Photo + text caption sends both inlineData and user text cleanly
    5. Multi-turn context builds alternating/clean Content[] history across text and photo turns
    6. Unsupported MIME type (GIF/SVG) rejected client-side & server-side (400 INVALID_IMAGE)
-   7. File > 3.5 MB rejected client-side & server-side (413 IMAGE_TOO_LARGE)
+   7. File > 3,000,000 bytes (3 MB) rejected client-side & server-side (413 IMAGE_TOO_LARGE); exact 3,000,000 bytes allowed
    8. Corrupted / mismatched magic bytes rejected client-side & server-side (400 INVALID_IMAGE_DATA)
    9. Missing explicitConsent rejected client-side & server-side (400 CONSENT_REQUIRED)
    10. Transient 503 error state & Retry keeps original attached photo and succeeds on retry
@@ -348,13 +348,24 @@ async function test(name, fn) {
       assert.strictEqual(capturedCalls.length, 0);
     });
 
-    await test('7. File > 3.5 MB is rejected on both client & server (413 IMAGE_TOO_LARGE)', async () => {
+    await test('7. File > 3,000,000 bytes (3 MB) is rejected on both client & server (413 IMAGE_TOO_LARGE), while 3,000,000 bytes passes', async () => {
       capturedCalls = [];
       const { LM } = createEnv({ baseUrl: srv.baseUrl });
-      const oversizedPayload = VALID_JPEG_B64 + 'A'.repeat(4_800_000);
+      const exactMaxBuf = Buffer.concat([VALID_JPEG_BUF, Buffer.alloc(3_000_000 - VALID_JPEG_BUF.length, 0x41)]);
+      const exactMaxB64 = exactMaxBuf.toString('base64');
+      const overMaxBuf = Buffer.concat([VALID_JPEG_BUF, Buffer.alloc(3_000_003 - VALID_JPEG_BUF.length, 0x41)]);
+      const oversizedPayload = overMaxBuf.toString('base64');
 
+      const exactClientRes = await LM.ChatAPI.sendBarrett('check exact 3MB limit', {
+        image: { mimeType: 'image/jpeg', dataBase64: exactMaxB64, sizeBytes: 3_000_000 },
+        explicitConsent: true,
+      });
+      assert.strictEqual(exactClientRes.ok, true);
+      assert.strictEqual(capturedCalls.length, 1);
+
+      capturedCalls = [];
       const clientRes = await LM.ChatAPI.sendBarrett('check size', {
-        image: { mimeType: 'image/jpeg', dataBase64: VALID_JPEG_B64, sizeBytes: 4_000_000 },
+        image: { mimeType: 'image/jpeg', dataBase64: VALID_JPEG_B64, sizeBytes: 3_000_001 },
         explicitConsent: true,
       });
       assert.strictEqual(clientRes.ok, false);
@@ -469,21 +480,25 @@ async function test(name, fn) {
       assert.strictEqual(LM.ChatAPI.hasPendingMedia(msgs[0].id), false); // Freed from RAM after delivery
     });
 
-    await test('11. UI markup: Barrett thread shows attach button, draft preview + remove button, and message media; Chico/Duo untouched', async () => {
+    await test('11. UI markup: Barrett, Chico & Duo threads show attach controls, draft preview + remove button, and message media', async () => {
       mode = 'ok';
       const { LM } = createEnv({ baseUrl: srv.baseUrl });
 
-      // Empty Barrett thread has attach button + file input + drop overlay
+      // Barrett, Chico, and Duo threads all have attach button + file input + drop overlay
       let barrettHtml = LM.ChatViews.thread('barrett');
       assert.ok(barrettHtml.includes('id="chat-attach-btn"'));
       assert.ok(barrettHtml.includes('id="chat-file-input"'));
       assert.ok(barrettHtml.includes('id="chat-drop-overlay"'));
 
-      // Chico and Duo remain unchanged without attach controls
       const chicoHtml = LM.ChatViews.thread('chico');
+      assert.ok(chicoHtml.includes('id="chat-attach-btn"'));
+      assert.ok(chicoHtml.includes('id="chat-file-input"'));
+      assert.ok(chicoHtml.includes('id="chat-drop-overlay"'));
+
       const duoHtml = LM.ChatViews.thread('duo');
-      assert.ok(!chicoHtml.includes('id="chat-attach-btn"'));
-      assert.ok(!duoHtml.includes('id="chat-attach-btn"'));
+      assert.ok(duoHtml.includes('id="chat-attach-btn"'));
+      assert.ok(duoHtml.includes('id="chat-file-input"'));
+      assert.ok(duoHtml.includes('id="chat-drop-overlay"'));
 
       // Draft preview + consent + remove button appear when attachment staged, and disappear on clear
       LM.ChatViews.setDraftAttachment({
