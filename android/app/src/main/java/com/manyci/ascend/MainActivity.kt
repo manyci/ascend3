@@ -102,6 +102,7 @@ private val NICKNAME_KEY = stringPreferencesKey("nickname")
 private val CLIENT_ID_KEY = stringPreferencesKey("client_id")
 private val PLAN_JSON_KEY = stringPreferencesKey("personal_plan_json")
 private val PLAN_COMPLETED_TASKS_KEY = stringSetPreferencesKey("personal_plan_completed_tasks")
+private val MENTOR_CHAT_HISTORY_KEY = stringPreferencesKey("mentor_chat_history_json")
 
 private val Ink = Color(0xFF070709)
 private val SurfaceOne = Color(0xFF111114)
@@ -605,30 +606,88 @@ private fun InfoBlock(title: String, body: String) {
 
 @Composable
 private fun ChatScreen(clientId: String, nickname: String) {
-    val messages = remember { mutableStateListOf<ChatMessage>() }
-    var input by rememberSaveable { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val storedHistory by context.ascendDataStore.data
+        .map { prefs -> prefs[MENTOR_CHAT_HISTORY_KEY] ?: "{}" }
+        .collectAsState(initial = "{}")
+
+    var selectedMentor by rememberSaveable { mutableStateOf("barrett") }
+    val messages = remember { mutableStateListOf<ChatMessage>() }
+    var input by rememberSaveable(selectedMentor) { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var error by rememberSaveable(selectedMentor) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(selectedMentor, storedHistory) {
+        messages.clear()
+        messages.addAll(readMentorHistory(storedHistory, selectedMentor))
+    }
+
+    val mentorName = when (selectedMentor) {
+        "chico" -> "Chico"
+        "sean" -> "Sean"
+        else -> "Barrett"
+    }
+    val mentorIntro = when (selectedMentor) {
+        "chico" -> "Энергия, привычки и практичные решения без лишней сложности."
+        "sean" -> "Стиль, подача, уверенность и внимание к деталям."
+        else -> "Цели, дисциплина, стратегия и реалистичный следующий шаг."
+    }
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp)) {
-            ScreenTitle("Наставник Barrett", "Персональные рекомендации ASCEND")
-            Text("Сообщения отправляются на защищённый сервер ASCEND и AI-провайдеру для ответа.", color = Muted, fontSize = 10.sp)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp)) {
+            ScreenTitle("AI-наставники", "Выбери собеседника")
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("barrett" to "Barrett", "chico" to "Chico", "sean" to "Sean").forEach { option ->
+                    val active = selectedMentor == option.first
+                    Button(
+                        onClick = {
+                            selectedMentor = option.first
+                            error = null
+                        },
+                        enabled = !sending,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (active) Orange else SurfaceTwo,
+                            contentColor = if (active) Ink else Paper,
+                            disabledContainerColor = if (active) Orange.copy(alpha = 0.55f) else SurfaceTwo
+                        ),
+                        shape = RoundedCornerShape(11.dp)
+                    ) {
+                        Text(option.second, fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(mentorIntro, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            Text("История каждого наставника сохраняется локально на этом устройстве. Сообщения отправляются на сервер ASCEND и AI-провайдеру.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
         }
         HorizontalDivider(color = Line)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 15.dp), verticalArrangement = Arrangement.spacedBy(10.dp), reverseLayout = false) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             if (messages.isEmpty()) {
                 item {
                     Panel {
-                        Text("Привет. Я Barrett.", color = Orange, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("Расскажи, над чем хочешь работать — разберём цель и составим реалистичный следующий шаг.", color = Paper, fontSize = 14.sp)
+                        Text("Привет. Я " + mentorName + ".", color = Orange, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(mentorIntro + " Расскажи, над чем хочешь поработать.", color = Paper, fontSize = 14.sp)
                     }
                 }
             }
             items(messages) { message ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.role == "user") Arrangement.End else Arrangement.Start) {
-                    Box(Modifier.fillMaxWidth(.88f).clip(RoundedCornerShape(15.dp)).background(if (message.role == "user") Color(0xFF2A1A12) else SurfaceOne).border(1.dp, Line, RoundedCornerShape(15.dp)).padding(13.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (message.role == "user") Arrangement.End else Arrangement.Start
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth(.88f)
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(if (message.role == "user") Color(0xFF2A1A12) else SurfaceOne)
+                            .border(1.dp, Line, RoundedCornerShape(15.dp))
+                            .padding(13.dp)
+                    ) {
                         Text(message.text, color = Paper, fontSize = 14.sp, lineHeight = 20.sp)
                     }
                 }
@@ -637,17 +696,20 @@ private fun ChatScreen(clientId: String, nickname: String) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Orange, strokeWidth = 2.dp)
                     Spacer(Modifier.width(9.dp))
-                    Text("Barrett думает…", color = Muted, fontSize = 12.sp)
+                    Text(mentorName + " думает…", color = Muted, fontSize = 12.sp)
                 }
             }
             error?.let { item { Text(it, color = Color(0xFFF87171), fontSize = 12.sp) } }
         }
-        Row(Modifier.fillMaxWidth().background(SurfaceOne).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().background(SurfaceOne).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it; error = null },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Напиши сообщение…") },
+                placeholder = { Text("Напиши " + mentorName + "…") },
                 enabled = !sending,
                 shape = RoundedCornerShape(15.dp),
                 maxLines = 4
@@ -656,24 +718,28 @@ private fun ChatScreen(clientId: String, nickname: String) {
             IconButton(
                 onClick = {
                     val text = input.trim()
-                    if (text.isNotEmpty() && !sending) {
-                        val history = messages.toList()
+                    if (text.isNotEmpty() && !sending && clientId.isNotBlank()) {
+                        val targetMentor = selectedMentor
+                        val priorHistory = messages.toList()
                         messages.add(ChatMessage("user", text))
+                        val historyWithUser = messages.toList()
                         input = ""
                         sending = true
                         error = null
                         scope.launch {
-                            val result = askBarrett(text, history, clientId, nickname)
+                            saveMentorHistory(context, targetMentor, historyWithUser)
+                            val result = askMentor(targetMentor, text, priorHistory, clientId, nickname)
                             if (result.isSuccess) {
                                 messages.add(ChatMessage("assistant", result.getOrThrow()))
                             } else {
-                                error = result.exceptionOrNull()?.message ?: "Не удалось связаться с Barrett."
+                                error = result.exceptionOrNull()?.message ?: "Не удалось связаться с " + mentorName + "."
                             }
+                            saveMentorHistory(context, targetMentor, messages.toList())
                             sending = false
                         }
                     }
                 },
-                enabled = input.isNotBlank() && !sending,
+                enabled = input.isNotBlank() && !sending && clientId.isNotBlank(),
                 modifier = Modifier.size(48.dp).clip(CircleShape).background(Orange)
             ) {
                 Icon(Icons.Filled.Send, contentDescription = "Отправить", tint = Ink)
@@ -682,15 +748,57 @@ private fun ChatScreen(clientId: String, nickname: String) {
     }
 }
 
-private suspend fun askBarrett(message: String, history: List<ChatMessage>, clientId: String, nickname: String): Result<String> = withContext(Dispatchers.IO) {
+private fun readMentorHistory(raw: String, mentorId: String): List<ChatMessage> {
+    return try {
+        val history = JSONObject(raw).optJSONArray(mentorId) ?: return emptyList()
+        (0 until history.length()).mapNotNull { index ->
+            val item = history.optJSONObject(index) ?: return@mapNotNull null
+            val role = item.optString("role")
+            val text = item.optString("text")
+            if ((role == "user" || role == "assistant") && text.isNotBlank()) ChatMessage(role, text) else null
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private suspend fun saveMentorHistory(context: Context, mentorId: String, messages: List<ChatMessage>) {
+    context.ascendDataStore.edit { prefs ->
+        val root = try {
+            JSONObject(prefs[MENTOR_CHAT_HISTORY_KEY] ?: "{}")
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        val items = JSONArray()
+        messages.takeLast(120).forEach { message ->
+            items.put(
+                JSONObject()
+                    .put("role", message.role)
+                    .put("text", message.text.take(4000))
+            )
+        }
+        root.put(mentorId, items)
+        prefs[MENTOR_CHAT_HISTORY_KEY] = root.toString()
+    }
+}
+
+private suspend fun askMentor(
+    mentorId: String,
+    message: String,
+    history: List<ChatMessage>,
+    clientId: String,
+    nickname: String
+): Result<String> = withContext(Dispatchers.IO) {
     runCatching {
-        val connection = (URL("https://ascend3-five.vercel.app/api/barrett/chat").openConnection() as HttpURLConnection).apply {
+        require(mentorId in setOf("barrett", "chico", "sean")) { "Неизвестный наставник." }
+        val connection = (URL("https://ascend3-five.vercel.app/api/" + mentorId + "/chat").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15000
-            readTimeout = 35000
+            readTimeout = 45000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("x-ascend-client", clientId)
         }
         try {
             val historyJson = JSONArray()
@@ -707,17 +815,16 @@ private suspend fun askBarrett(message: String, history: List<ChatMessage>, clie
                 .put("activePlans", JSONArray())
                 .put("cultureMode", "balanced")
                 .put("routingMode", "auto")
-            connection.setRequestProperty("x-ascend-client", clientId)
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream.bufferedReader().use { it.readText() }
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             val json = JSONObject(raw)
             if (status !in 200..299 || !json.optBoolean("ok")) {
                 val errorBody = json.optJSONObject("error")
-                val msg = errorBody?.optString("message")?.takeIf { !it.isNullOrBlank() }
-                    ?: json.optString("message").takeIf { !it.isNullOrBlank() }
-                    ?: "Сервер ASCEND вернул ошибку HTTP $status."
+                val msg = errorBody?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: json.optString("message").takeIf { it.isNotBlank() }
+                    ?: "Сервер ASCEND вернул ошибку HTTP " + status + "."
                 throw IllegalStateException(msg)
             }
             json.getJSONObject("data").getString("reply")
