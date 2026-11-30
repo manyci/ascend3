@@ -36,6 +36,8 @@ internal fun PlanScreen(
     onGenerate: (String, List<String>, JSONObject) -> Unit,
     onRevise: (String, List<String>, JSONObject) -> Unit,
     onToggleTask: (String) -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onBack: () -> Unit
 ) {
     val plan = remember(snapshot.planJson) { try { JSONObject(snapshot.planJson).takeIf { it.length() > 0 } } catch (_: Exception) { null } }
@@ -58,6 +60,7 @@ internal fun PlanScreen(
         .put("limitations", limitations.trim())
 
     val days = plan?.optJSONArray("days") ?: JSONArray()
+    val status = plan?.optString("status", "active") ?: "none"
     val duration = plan?.optInt("durationDays", 30) ?: 30
     val currentDay = plan?.optInt("currentDay", 1) ?: 1
     val tasksTotal = (0 until days.length()).sumOf { days.optJSONObject(it)?.optJSONArray("tasks")?.length() ?: 0 }
@@ -145,11 +148,34 @@ internal fun PlanScreen(
                     }
                 }
             }
+            if (status == "paused") {
+                item {
+                    Panel {
+                        Text("План приостановлен", color = Orange, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Оставшиеся дни сохраняются. Продолжи, когда будешь готов.", color = Muted, fontSize = 11.sp)
+                        AccentButton("Продолжить план", onResume, Modifier.fillMaxWidth())
+                    }
+                }
+            } else if (status == "completed") {
+                item {
+                    Panel {
+                        Text("30-дневный цикл завершён", color = Green, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Время оценить прогресс и начать следующий цикл.", color = Muted, fontSize = 11.sp)
+                        val summary = plan.optJSONObject("completionSummary")
+                        Text("Выполнено заданий: " + (summary?.optInt("completedTasks") ?: tasksDone) + " / " + (summary?.optInt("totalTasks") ?: tasksTotal), color = Paper, fontSize = 12.sp)
+                        AccentButton("Начать следующий цикл", {
+                            onGenerate("Продолжить развитие по результатам предыдущего 30-дневного плана", mentors.toList(), preferences())
+                        }, Modifier.fillMaxWidth())
+                    }
+                }
+            } else {
+                item { OutlineAction("Приостановить план", onPause, Modifier.fillMaxWidth()) }
+            }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionLabel("ПРОГРАММА НА 30 ДНЕЙ")
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { showRevise = !showRevise }) { Text(if (showRevise) "Скрыть правки" else "Изменить план", color = Orange, fontSize = 11.sp) }
+                    TextButton(onClick = { showRevise = !showRevise }, enabled = status == "active") { Text(if (showRevise) "Скрыть правки" else "Изменить план", color = Orange, fontSize = 11.sp) }
                 }
             }
             if (showRevise) {
