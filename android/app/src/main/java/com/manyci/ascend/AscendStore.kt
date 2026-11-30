@@ -61,6 +61,15 @@ internal data class HistoryItem(
     val timestamp: Long
 )
 
+internal data class ProgressPhoto(
+    val id: String,
+    val timestamp: Long,
+    val label: String,
+    val note: String,
+    val fullName: String,
+    val thumbName: String
+)
+
 internal data class ChatMessage(
     val id: String,
     val role: String,
@@ -84,6 +93,7 @@ internal data class AppSnapshot(
     val studied: Set<String> = emptySet(),
     val favorites: Set<String> = emptySet(),
     val history: List<HistoryItem> = emptyList(),
+    val photos: List<ProgressPhoto> = emptyList(),
     val chatJson: String = "{}",
     val groupsJson: String = "{}",
     val planJson: String = "",
@@ -119,6 +129,7 @@ internal object AscendStore {
     private val STUDIED = stringSetPreferencesKey("studied_guides")
     private val FAVORITES = stringSetPreferencesKey("favorite_guides")
     private val HISTORY = stringPreferencesKey("progress_history_json")
+    private val PHOTOS = stringPreferencesKey("progress_photos_json")
     private val CHATS = stringPreferencesKey("chat_threads_json")
     private val GROUPS = stringPreferencesKey("chat_groups_json")
     private val PLAN = stringPreferencesKey("personal_plan_json")
@@ -212,6 +223,7 @@ internal object AscendStore {
             studied = studied,
             favorites = this[FAVORITES] ?: emptySet(),
             history = parseHistory(this[HISTORY] ?: "[]"),
+            photos = parsePhotos(this[PHOTOS] ?: "[]"),
             chatJson = this[CHATS] ?: "{}",
             groupsJson = this[GROUPS] ?: "{}",
             planJson = this[PLAN] ?: "",
@@ -241,6 +253,64 @@ internal object AscendStore {
             )
         }
     } catch (_: Exception) { emptyList() }
+
+    private fun parsePhotos(raw: String): List<ProgressPhoto> = try {
+        val a = JSONArray(raw)
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            ProgressPhoto(
+                id = o.optString("id"),
+                timestamp = o.optLong("timestamp"),
+                label = o.optString("label", "PROGRESS"),
+                note = o.optString("note"),
+                fullName = o.optString("fullName"),
+                thumbName = o.optString("thumbName")
+            )
+        }.sortedByDescending { it.timestamp }
+    } catch (_: Exception) { emptyList() }
+
+    suspend fun addProgressPhoto(context: Context, photo: ProgressPhoto) {
+        context.ascendDataStore.edit { p ->
+            val items = parsePhotos(p[PHOTOS] ?: "[]").filterNot { it.id == photo.id }.toMutableList()
+            items.add(photo)
+            val array = JSONArray()
+            items.sortedByDescending { it.timestamp }.forEach { item ->
+                array.put(JSONObject()
+                    .put("id", item.id)
+                    .put("timestamp", item.timestamp)
+                    .put("label", item.label)
+                    .put("note", item.note)
+                    .put("fullName", item.fullName)
+                    .put("thumbName", item.thumbName))
+            }
+            p[PHOTOS] = array.toString()
+            p[STATS_PHOTOS] = (p[STATS_PHOTOS] ?: 0) + 1
+            val today = todayKey()
+            val alreadyAwardedToday = parseHistory(p[HISTORY] ?: "[]").any { item ->
+                item.type == "photo" && SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(item.timestamp)) == today
+            }
+            if (!alreadyAwardedToday) {
+                awardXp(p, 15, "photo", "Progress photo check-in", "photo:checkin")
+            }
+        }
+    }
+
+    suspend fun removeProgressPhoto(context: Context, photoId: String) {
+        context.ascendDataStore.edit { p ->
+            val remaining = parsePhotos(p[PHOTOS] ?: "[]").filterNot { it.id == photoId }
+            val array = JSONArray()
+            remaining.forEach { item ->
+                array.put(JSONObject()
+                    .put("id", item.id)
+                    .put("timestamp", item.timestamp)
+                    .put("label", item.label)
+                    .put("note", item.note)
+                    .put("fullName", item.fullName)
+                    .put("thumbName", item.thumbName))
+            }
+            p[PHOTOS] = array.toString()
+        }
+    }
 
     fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
@@ -761,6 +831,7 @@ internal object AscendStore {
     }
 
     suspend fun clearAll(context: Context) {
+        ProgressPhotoFiles.clear(context)
         context.ascendDataStore.edit { it.clear() }
     }
 
