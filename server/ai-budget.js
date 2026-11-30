@@ -330,6 +330,9 @@ function getRequestPolicy(req, scope) {
   const path = String(req.path || '').replace(/\/+$/, '') || '/';
   const hasPhoto = Boolean(body.image || (Array.isArray(body.images) && body.images.length));
   if (hasPhoto && body.explicitConsent !== true) return null;
+  // Personal-plan endpoints reject more than three photos before AI processing;
+  // invalid oversized requests must not reserve daily/minute/photo credits.
+  if ((path === '/generate' || path === '/revise') && Array.isArray(body.images) && body.images.length > 3) return null;
   const isValidClient = /^[A-Za-z0-9_-]{6,64}$/.test(String(req.get('x-ascend-client') || body.clientId || ''));
   if (!isValidClient) return null;
 
