@@ -10,6 +10,7 @@
 'use strict';
 
 const express = require('express');
+const { createAIBudgetMiddleware } = require('./ai-budget');
 const crypto = require('crypto');
 const {
   DEFAULT_GEMINI_MODEL,
@@ -790,6 +791,7 @@ function createTrioRouter(options = {}) {
   }
 
   router.use(express.json({ limit: '4.5mb', strict: true }));
+  router.use(createAIBudgetMiddleware('trio'));
 
   router.use((err, req, res, next) => {
     const requestId = barrett.createRequestId();

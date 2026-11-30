@@ -8,6 +8,7 @@
 
 const { untrustedPromptBlock } = require('./prompt-security');
 const express = require('express');
+const { createAIBudgetMiddleware } = require('./ai-budget');
 const crypto = require('crypto');
 const {
   DEFAULT_GEMINI_MODEL,
@@ -675,6 +676,7 @@ function createChicoRouter(options = {}) {
   }
 
   router.use(express.json({ limit: '4.5mb', strict: true }));
+  router.use(createAIBudgetMiddleware('chico'));
 
   router.use((err, req, res, next) => {
     const requestId = createRequestId();
