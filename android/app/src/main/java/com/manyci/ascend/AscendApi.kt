@@ -135,7 +135,14 @@ internal object AscendApi {
             is JSONObject -> {
                 val arr = raw.optJSONArray("replies") ?: raw.optJSONArray("items")
                 if (arr != null) (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-                else mentors.mapNotNull { mentor -> raw.optJSONObject(mentor)?.put("mentorId", mentor) }
+                else mentors.mapNotNull { mentor ->
+                    val result = raw.optJSONObject(mentor) ?: return@mapNotNull null
+                    if (!result.optBoolean("ok")) return@mapNotNull null
+                    val data = result.optJSONObject("data") ?: return@mapNotNull null
+                    JSONObject()
+                        .put("mentorId", mentor)
+                        .put("reply", data.optString("reply"))
+                }
             }
             else -> emptyList()
         }
