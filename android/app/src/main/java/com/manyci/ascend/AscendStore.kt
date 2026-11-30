@@ -84,6 +84,7 @@ internal data class AppSnapshot(
     val favorites: Set<String> = emptySet(),
     val history: List<HistoryItem> = emptyList(),
     val chatJson: String = "{}",
+    val groupsJson: String = "{}",
     val planJson: String = "",
     val planDone: Set<String> = emptySet(),
     val theme: String = "dark",
@@ -117,6 +118,7 @@ internal object AscendStore {
     private val FAVORITES = stringSetPreferencesKey("favorite_guides")
     private val HISTORY = stringPreferencesKey("progress_history_json")
     private val CHATS = stringPreferencesKey("chat_threads_json")
+    private val GROUPS = stringPreferencesKey("chat_groups_json")
     private val PLAN = stringPreferencesKey("personal_plan_json")
     private val PLAN_DONE = stringSetPreferencesKey("personal_plan_done")
     private val THEME = stringPreferencesKey("theme")
@@ -208,6 +210,7 @@ internal object AscendStore {
             favorites = this[FAVORITES] ?: emptySet(),
             history = parseHistory(this[HISTORY] ?: "[]"),
             chatJson = this[CHATS] ?: "{}",
+            groupsJson = this[GROUPS] ?: "{}",
             planJson = this[PLAN] ?: "",
             planDone = this[PLAN_DONE] ?: emptySet(),
             theme = this[THEME] ?: "dark",
@@ -442,6 +445,16 @@ internal object AscendStore {
             }
             root.put(threadId, arr)
             p[CHATS] = root.toString()
+        }
+    }
+
+    suspend fun saveGroup(context: Context, groupId: String, name: String, mentors: List<String>) {
+        context.ascendDataStore.edit { p ->
+            val groups = try { JSONObject(p[GROUPS] ?: "{}") } catch (_: Exception) { JSONObject() }
+            val mentorArray = JSONArray()
+            mentors.forEach { mentorArray.put(it) }
+            groups.put(groupId, JSONObject().put("name", name.take(48)).put("mentors", mentorArray).put("updatedAt", System.currentTimeMillis()))
+            p[GROUPS] = groups.toString()
         }
     }
 
