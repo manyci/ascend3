@@ -221,7 +221,6 @@ private val EN_UI_STRINGS = mapOf(
     "Средний" to "Intermediate",
     "Продвинутый" to "Advanced",
     "ВРЕМЯ В ДЕНЬ" to "TIME PER DAY",
-    "$minutes мин" to "$minutes min",
     "НАСТАВНИКИ" to "MENTORS",
     "Создать 30-дневный план" to "Create 30-day plan",
     "ДЕНЬ " to "DAY ",
