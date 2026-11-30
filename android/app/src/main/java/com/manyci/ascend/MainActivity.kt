@@ -80,13 +80,16 @@ import androidx.datastore.preferences.preferencesDataStore
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.LocalDate
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 private val Context.ascendDataStore by preferencesDataStore(name = "ascend_native")
@@ -94,6 +97,7 @@ private val XP_KEY = intPreferencesKey("xp")
 private val TASKS_DONE_KEY = stringSetPreferencesKey("completed_tasks")
 private val TASK_DATE_KEY = stringPreferencesKey("task_date")
 private val NICKNAME_KEY = stringPreferencesKey("nickname")
+private val CLIENT_ID_KEY = stringPreferencesKey("client_id")
 
 private val Ink = Color(0xFF070709)
 private val SurfaceOne = Color(0xFF111114)
@@ -223,7 +227,18 @@ private fun AscendApp(catalog: Catalog) {
         )
     }.collectAsState(initial = ProgressSnapshot())
 
-    val today = LocalDate.now().toString()
+    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    var clientId by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val existing = context.ascendDataStore.data.first()[CLIENT_ID_KEY]
+        if (!existing.isNullOrBlank()) {
+            clientId = existing
+        } else {
+            val created = "android-" + UUID.randomUUID().toString().replace("-", "")
+            context.ascendDataStore.edit { it[CLIENT_ID_KEY] = created }
+            clientId = created
+        }
+    }
     LaunchedEffect(today) {
         context.ascendDataStore.edit { prefs ->
             if (prefs[TASK_DATE_KEY] != today) {
@@ -308,7 +323,7 @@ private fun AscendApp(catalog: Catalog) {
                         GuidesScreen(catalog, searchQuery, { searchQuery = it }, { selectedGuideId = it.id })
                     }
                 }
-                MainTab.CHAT -> ChatScreen()
+                MainTab.CHAT -> ChatScreen(clientId = clientId, nickname = snapshot.nickname)
                 MainTab.PROGRESS -> ProgressScreen(snapshot.xp, levelInfo(snapshot.xp).first, dailyTasks.size, snapshot.completedTaskIds.intersect(dailyTasks.map { it.id }.toSet()).size)
                 MainTab.PROFILE -> ProfileScreen(
                     nickname = snapshot.nickname,
@@ -532,7 +547,7 @@ private fun InfoBlock(title: String, body: String) {
 }
 
 @Composable
-private fun ChatScreen() {
+private fun ChatScreen(clientId: String, nickname: String) {
     val messages = remember { mutableStateListOf<ChatMessage>() }
     var input by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
@@ -591,7 +606,7 @@ private fun ChatScreen() {
                         sending = true
                         error = null
                         scope.launch {
-                            val result = askBarrett(text, history)
+                            val result = askBarrett(text, history, clientId, nickname)
                             if (result.isSuccess) {
                                 messages.add(ChatMessage("assistant", result.getOrThrow()))
                             } else {
@@ -610,7 +625,7 @@ private fun ChatScreen() {
     }
 }
 
-private suspend fun askBarrett(message: String, history: List<ChatMessage>): Result<String> = withContext(Dispatchers.IO) {
+private suspend fun askBarrett(message: String, history: List<ChatMessage>, clientId: String, nickname: String): Result<String> = withContext(Dispatchers.IO) {
     runCatching {
         val connection = (URL("https://ascend3-five.vercel.app/api/barrett/chat").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -621,12 +636,11 @@ private suspend fun askBarrett(message: String, history: List<ChatMessage>): Res
             setRequestProperty("Accept", "application/json")
         }
         try {
-            val clientId = "android-" + UUID.randomUUID().toString().replace("-", "")
             val historyJson = JSONArray()
             history.takeLast(12).forEach { item ->
                 historyJson.put(JSONObject().put("role", item.role).put("text", item.text.take(1000)))
             }
-            val profile = JSONObject().put("nickname", "Ascender").put("ageGroup", "25plus").put("goals", JSONArray())
+            val profile = JSONObject().put("nickname", nickname).put("goals", JSONArray())
             val body = JSONObject()
                 .put("clientId", clientId)
                 .put("lang", "ru")
