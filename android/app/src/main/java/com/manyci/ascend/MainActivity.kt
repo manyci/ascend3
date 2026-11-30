@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,8 @@ private fun AscendApp() {
     val scope = rememberCoroutineScope()
     val catalog = remember { AscendStore.loadCatalog(context) }
     val snapshot by AscendStore.observe(context, catalog).collectAsState(initial = AppSnapshot())
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
     var route by rememberSaveable { mutableStateOf("home") }
     var selectedGuideId by rememberSaveable { mutableStateOf("") }
     var practiceGuideId by rememberSaveable { mutableStateOf("") }
@@ -202,20 +206,62 @@ private fun AscendApp() {
     }
 
 
+
+    fun isExplicitSingleLockText(rawText: String, mentors: List<String>): Boolean {
+        val clean = rawText.trim()
+        if (clean.isBlank() || mentors.size < 2) return false
+        val boundary = """(?:^|[\s,.;:!?()@#"'«»\-–—])"""
+        val endBoundary = """(?=$|[\s,.;:!?()@#"'«»\-–—])"""
+        val aliases = mapOf(
+            "barrett" to """(?:бар+ет+[ауеом]?|джордан[ауеом]?|bar+et+s?|jordan)""",
+            "chico" to """(?:чик[оауе]?|лачевск(?:ий|ого|ому|им|их)?|лачовск(?:ий|ого|ому|им|их)?|chico(?:'?s)?|lachowski)""",
+            "sean" to """(?:шон(?:а|у|ом|е)?|о['’]?пра(?:й|я|ю|ем)|sean(?:'?s)?|o['’]?pry)"""
+        )
+        val mentions = mutableSetOf<String>()
+        val negated = mutableSetOf<String>()
+        mentors.forEach { mentor ->
+            val alias = aliases[mentor] ?: return@forEach
+            if (Regex(boundary + alias + endBoundary, RegexOption.IGNORE_CASE).containsMatchIn(clean)) {
+                mentions.add(mentor)
+            }
+            val negative = Regex(
+                """(?:(?:не|без|кроме)\s+$alias|$alias\s+(?:не\s+(?:нуж(?:ен|на)|надо|отвечай|пиши)|молч[иь])|(?:not|without|skip|exclude)\s+$alias)""",
+                RegexOption.IGNORE_CASE
+            )
+            if (negative.containsMatchIn(clean)) negated.add(mentor)
+        }
+        val explicitAll = if (mentors.size == 2) {
+            Regex(
+                """(?:^|[\s,.;:!?()\-–—])(?:оба|вы\s+оба|вы\s+двое|вдво[её]м|отвечайте\s+оба|отвечайте\s+все|ответьте\s+все|что\s+думаете\s+(?:оба|все)|both(?:\s+of\s+you)?|all\s+mentors|all\s+trainers|what\s+do\s+you\s+(?:both|all)\s+think|все)(?=$|[\s,.;:!?()\-–—])""",
+                RegexOption.IGNORE_CASE
+            ).containsMatchIn(clean)
+        } else {
+            Regex(
+                """(?:^|[\s,.;:!?()\-–—])(?:все\s+трое|все\s+три|вы\s+трое|втро[её]м|отвечайте\s+все|ответьте\s+все|что\s+думаете\s+все|all\s+three|all\s+3|three\s+of\s+you|all\s+mentors|all\s+trainers|what\s+do\s+you\s+all\s+think|trio)(?=$|[\s,.;:!?()\-–—])""",
+                RegexOption.IGNORE_CASE
+            ).containsMatchIn(clean)
+        }
+        if (explicitAll) return false
+        return mentions.size == 1 || negated.size == mentors.size - 1
+    }
+
     suspend fun maybeSendAutonomousTurn(threadId: String, mentors: List<String>, expectedUserMessageId: String) {
-        if (mentors.size !in 2..3 || route != "chatThread" || threadId != selectedThreadId) return
+        fun isViewingTargetThread(): Boolean =
+            route == "chatThread" && threadId == selectedThreadId &&
+                lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+        if (mentors.size !in 2..3 || !isViewingTargetThread()) return
         val initialSnapshot = AscendStore.currentSnapshot(context, catalog)
         var config = AscendStore.currentAutonomousConfig(initialSnapshot.autonomousJson, threadId)
         if (!config.enabled) return
         val idleMs = when (config.frequency) { "rare" -> 28_000L; "active" -> 7_000L; else -> 14_000L }
         val cooldownMs = when (config.frequency) { "rare" -> 90_000L; "active" -> 22_000L; else -> 45_000L }
         delay(idleMs)
-        if (route != "chatThread" || selectedThreadId != threadId || chatDraft.isNotBlank() || chatSending || autoSending) return
+        if (!isViewingTargetThread() || chatDraft.isNotBlank() || chatSending || autoSending) return
         val now = System.currentTimeMillis()
         if (config.lastAt > 0 && now - config.lastAt < cooldownMs) {
             delay(cooldownMs - (now - config.lastAt))
         }
-        if (route != "chatThread" || selectedThreadId != threadId || chatDraft.isNotBlank() || chatSending || autoSending) return
+        if (!isViewingTargetThread() || chatDraft.isNotBlank() || chatSending || autoSending) return
         val fresh = AscendStore.currentSnapshot(context, catalog)
         config = AscendStore.currentAutonomousConfig(fresh.autonomousJson, threadId)
         if (!config.enabled) return
@@ -224,7 +270,7 @@ private fun AscendApp() {
         val userIndex = messages.indexOfLast { it.role == "user" }
         if (userIndex < 0 || messages[userIndex].id != expectedUserMessageId || messages[userIndex].status != "sent") return
         val userText = messages[userIndex].text.lowercase()
-        if (listOf("только один", "пусть ответит только", "ответь один", "only one", "just one mentor", "no other mentor").any { it in userText }) return
+        if (isExplicitSingleLockText(userText, mentors)) return
         val trailing = messages.drop(userIndex + 1).filter { it.role == "assistant" }
         val maxAi = if (mentors.size >= 3) 4 else 3
         val autonomousCount = trailing.count { it.autonomous }
@@ -241,7 +287,7 @@ private fun AscendApp() {
             "sean" -> "refine"
             else -> "disagree"
         }
-        if (route != "chatThread" || selectedThreadId != threadId || chatDraft.isNotBlank()) return
+        if (!isViewingTargetThread() || chatDraft.isNotBlank()) return
         autoSending = true
         try {
             val result = AscendApi.sendAutonomousReply(
@@ -257,7 +303,7 @@ private fun AscendApp() {
                 allowCloudflareFallback = fresh.cloudflareFallback
             )
             result.getOrNull()?.let { reply ->
-                if (route == "chatThread" && selectedThreadId == threadId && chatDraft.isBlank()) {
+                if (isViewingTargetThread() && chatDraft.isBlank()) {
                     val latest = AscendStore.currentSnapshot(context, catalog)
                     val latestMessages = AscendStore.readChatMessages(latest.chatJson, threadId)
                     if (latestMessages.lastOrNull { it.role == "user" }?.id == expectedUserMessageId &&
