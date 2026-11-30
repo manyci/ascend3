@@ -429,7 +429,7 @@ window.LM = window.LM || {};
     let completedCount = 0;
 
     Object.values(bucket.plans || {}).forEach(plan => {
-      if (!plan || plan.status !== 'active' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(plan.startDate || ''))) return;
+      if (!plan || plan.status !== 'active' || !/^\d{4}-\d{2}-\d{2}$/.test(String(plan.startDate || ''))) return;
       const durationDays = Math.max(1, Number(plan.durationDays) || 30);
       const elapsedDays = diffDays(plan.startDate, today) + 1;
       // The final calendar day remains usable until it ends. Complete on the next local date.
@@ -698,7 +698,7 @@ window.LM = window.LM || {};
         bucket.plans[bucket.activePlanId].status = 'paused';
         bucket.plans[bucket.activePlanId].pausedAt = dateKeyNow();
       }
-      if (p.pausedAt && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(p.pausedAt)) && p.startDate) {
+      if (p.pausedAt && /^\d{4}-\d{2}-\d{2}$/.test(String(p.pausedAt)) && p.startDate) {
         const pausedDays = Math.max(0, diffDays(p.pausedAt, dateKeyNow()));
         if (pausedDays > 0) {
           p.startDate = addDays(p.startDate, pausedDays);
