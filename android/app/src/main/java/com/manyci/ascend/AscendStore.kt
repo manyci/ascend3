@@ -624,30 +624,51 @@ internal object AscendStore {
         } catch (_: Exception) { start }
     }
 
-    suspend fun savePlanProposal(context: Context, rawPlan: String, mode: String, editingMentors: List<String> = emptyList()) {
+    suspend fun savePlanProposal(
+        context: Context,
+        rawPlan: String,
+        mode: String,
+        editingMentors: List<String> = emptyList(),
+        addMentors: List<String> = emptyList()
+    ) {
         val proposal = JSONObject()
             .put("plan", JSONObject(rawPlan))
             .put("mode", if (mode == "revise") "revise" else "new")
             .put("editingMentors", JSONArray(editingMentors))
+            .put("addMentors", JSONArray(addMentors))
             .put("createdAt", System.currentTimeMillis())
         context.ascendDataStore.edit { it[PLAN_PROPOSAL] = proposal.toString() }
     }
 
-    private fun mergePlanRevision(previous: JSONObject, revised: JSONObject, editingMentors: Set<String>): JSONObject {
+    private fun mergePlanRevision(
+        previous: JSONObject,
+        revised: JSONObject,
+        editingMentors: Set<String>,
+        addMentors: Set<String>
+    ): JSONObject {
         val merged = JSONObject(previous.toString())
         val oldDays = previous.optJSONArray("days") ?: JSONArray()
         val newDays = revised.optJSONArray("days") ?: JSONArray()
-        val currentDay = previous.optInt("currentDay", 1).coerceIn(1, 30)
+        val startDate = previous.optString("startDate", todayKey())
+        val currentDay = planDay(startDate, todayKey())
+        val nextMentors = listOf("barrett", "chico", "sean").filter {
+            it in (previous.optJSONArray("participatingMentorIds")?.let { arr ->
+                (0 until arr.length()).map { i -> arr.optString(i) }.toSet()
+            } ?: emptySet()) || it in editingMentors || it in addMentors
+        }
+        val revisedByDay = (0 until newDays.length()).mapNotNull { newDays.optJSONObject(it) }
+            .associateBy { it.optInt("dayNumber") }
+
         for (dayIndex in 0 until minOf(30, oldDays.length())) {
             val oldDay = oldDays.optJSONObject(dayIndex) ?: continue
             val dayNumber = oldDay.optInt("dayNumber", dayIndex + 1)
             if (dayNumber < currentDay) continue
-            val revDay = (0 until newDays.length()).mapNotNull { newDays.optJSONObject(it) }
-                .firstOrNull { it.optInt("dayNumber") == dayNumber } ?: continue
+            val revDay = revisedByDay[dayNumber] ?: continue
             val oldTasks = oldDay.optJSONArray("tasks") ?: JSONArray()
             val revTasks = revDay.optJSONArray("tasks") ?: JSONArray()
             val preserved = mutableListOf<JSONObject>()
             val preservedIds = mutableSetOf<String>()
+
             for (i in 0 until oldTasks.length()) {
                 val task = oldTasks.optJSONObject(i) ?: continue
                 val mentor = task.optString("mentorId", "barrett")
@@ -656,41 +677,92 @@ internal object AscendStore {
                     preservedIds.add(task.optString("id"))
                 }
             }
+
             val combined = JSONArray()
             preserved.forEach { combined.put(it) }
             for (i in 0 until revTasks.length()) {
                 val task = revTasks.optJSONObject(i) ?: continue
-                val mentor = task.optString("mentorId", editingMentors.firstOrNull() ?: "barrett")
-                val id = task.optString("id")
-                if (mentor in editingMentors && id !in preservedIds) {
-                    val copy = JSONObject(task.toString())
-                    copy.put("completionStatus", "pending")
-                    copy.put("completedAt", JSONObject.NULL)
-                    copy.put("paidXp", false)
+                val mentor = task.optString(
+                    "mentorId",
+                    editingMentors.firstOrNull() ?: addMentors.firstOrNull() ?: "barrett"
+                )
+                val id = task.optString("id").ifBlank {
+                    "task_rev_d" + dayNumber + "_" + UUID.randomUUID().toString().replace("-", "")
+                }
+                if ((mentor in editingMentors || mentor in addMentors) && id !in preservedIds) {
+                    val instructions = when (val raw = task.opt("instructions")) {
+                        is JSONArray -> JSONArray(raw.toString())
+                        is String -> JSONArray().apply {
+                            raw.split(Regex("\\r?\\n|(?=\\s*\\d+[).]\\s+)"))
+                                .map { it.trim() }.filter { it.isNotBlank() }.forEach { put(it) }
+                        }
+                        else -> JSONArray()
+                    }
+                    val copy = JSONObject()
+                        .put("id", id)
+                        .put("title", task.optString("title"))
+                        .put("description", task.optString("description"))
+                        .put("category", task.optString("category", "habits"))
+                        .put("mentorId", mentor)
+                        .put("estimatedDuration", task.optInt("estimatedDuration", task.optInt("estimatedDurationMinutes", 5)).coerceAtLeast(1))
+                        .put("instructions", instructions)
+                        .put("linkedExerciseId", task.opt("linkedExerciseId") ?: JSONObject.NULL)
+                        .put("completionStatus", "pending")
+                        .put("completedAt", JSONObject.NULL)
+                        .put("paidXp", false)
                     combined.put(copy)
                 }
             }
+
             oldDay.put("tasks", combined)
-            oldDay.put("title", revDay.optString("title", oldDay.optString("title")))
-            oldDay.put("description", revDay.optString("description", oldDay.optString("description")))
-            oldDay.put("date", dayDate(merged.optString("startDate"), dayNumber - 1))
+            val isRecovery = combined.length() == 0 && revDay.optBoolean("isRecovery")
+            oldDay.put("isRecovery", isRecovery)
+            val hasOtherMentors = preserved.any { it.optString("mentorId", "barrett") !in editingMentors }
+            if (!hasOtherMentors) {
+                if (revDay.has("title")) oldDay.put("title", revDay.optString("title"))
+                if (revDay.has("description")) oldDay.put("description", revDay.optString("description"))
+                val focus = revDay.optJSONArray("focusAreas")
+                if (focus != null && focus.length() > 0) oldDay.put("focusAreas", JSONArray(focus.toString()))
+            } else {
+                val focus = oldDay.optJSONArray("focusAreas") ?: JSONArray()
+                val focusSet = (0 until focus.length()).map { focus.optString(it) }.toMutableSet()
+                val revisedFocus = revDay.optJSONArray("focusAreas") ?: JSONArray()
+                for (i in 0 until revisedFocus.length()) focusSet.add(revisedFocus.optString(i))
+                oldDay.put("focusAreas", JSONArray(focusSet.take(6)))
+            }
+            oldDay.put("date", dayDate(startDate, dayNumber - 1))
+            val completedCount = (0 until combined.length()).count {
+                combined.optJSONObject(it)?.optString("completionStatus") == "completed"
+            }
             oldDay.put("completionStatus", when {
-                combined.length() == 0 -> if (oldDay.optBoolean("isRecovery")) "completed" else "pending"
-                (0 until combined.length()).all { combined.optJSONObject(it)?.optString("completionStatus") == "completed" } -> "completed"
-                (0 until combined.length()).any { combined.optJSONObject(it)?.optString("completionStatus") == "completed" } -> "in_progress"
+                combined.length() == 0 -> if (isRecovery) "completed" else "pending"
+                completedCount == combined.length() -> "completed"
+                completedCount > 0 -> "in_progress"
                 else -> "pending"
             })
-            oldDay.put("estimatedTotalDuration", (0 until combined.length()).sumOf { combined.optJSONObject(it)?.optInt("estimatedDuration", 5) ?: 5 })
+            oldDay.put("estimatedTotalDuration", (0 until combined.length()).sumOf {
+                combined.optJSONObject(it)?.optInt("estimatedDuration", 5) ?: 5
+            })
             oldDays.put(dayIndex, oldDay)
         }
+
         merged.put("days", oldDays)
+        merged.put("participatingMentorIds", JSONArray(nextMentors))
         merged.put("currentDay", currentDay)
         merged.put("durationDays", 30)
-        merged.put("startDate", previous.optString("startDate"))
+        merged.put("startDate", startDate)
         merged.put("status", "active")
         merged.put("version", previous.optInt("version", 1) + 1)
-        if (revised.has("title")) merged.put("title", revised.optString("title"))
-        if (revised.has("description")) merged.put("description", revised.optString("description"))
+        val oldMentors = previous.optJSONArray("participatingMentorIds") ?: JSONArray()
+        val hasUneditedMentor = (0 until oldMentors.length()).any {
+            oldMentors.optString(it) !in editingMentors
+        }
+        if (revised.has("title") && (!hasUneditedMentor || addMentors.isNotEmpty())) {
+            merged.put("title", revised.optString("title"))
+        }
+        if (revised.has("description") && !hasUneditedMentor) {
+            merged.put("description", revised.optString("description"))
+        }
         return merged
     }
 
@@ -702,13 +774,27 @@ internal object AscendStore {
             val nextPlan = if (proposal.optString("mode") == "revise" && previous != null) {
                 val editArray = proposal.optJSONArray("editingMentors") ?: JSONArray()
                 val editing = (0 until editArray.length()).map { editArray.optString(it) }.toSet()
-                mergePlanRevision(previous, incoming, editing)
+                val addArray = proposal.optJSONArray("addMentors") ?: JSONArray()
+                val adding = (0 until addArray.length()).map { addArray.optString(it) }.toSet()
+                mergePlanRevision(previous, incoming, editing, adding)
             } else {
                 JSONObject(preparePlan(incoming))
             }
             p[PLAN] = nextPlan.toString()
             p[PLAN_PROPOSAL] = ""
-            if (proposal.optString("mode") != "revise" || previous == null) p[PLAN_DONE] = emptySet()
+            val completedIds = mutableSetOf<String>()
+            val nextDays = nextPlan.optJSONArray("days") ?: JSONArray()
+            for (di in 0 until nextDays.length()) {
+                val day = nextDays.optJSONObject(di) ?: continue
+                val tasks = day.optJSONArray("tasks") ?: continue
+                for (ti in 0 until tasks.length()) {
+                    val task = tasks.optJSONObject(ti) ?: continue
+                    if (task.optString("completionStatus") == "completed") {
+                        completedIds.add(task.optString("id"))
+                    }
+                }
+            }
+            p[PLAN_DONE] = completedIds
         }
     }
 
@@ -779,11 +865,17 @@ internal object AscendStore {
     suspend fun togglePlanTask(context: Context, taskId: String) {
         context.ascendDataStore.edit { p ->
             val plan = try { JSONObject(p[PLAN] ?: "") } catch (_: Exception) { null } ?: return@edit
+            if (plan.optString("status", "active") != "active") return@edit
+            val startDate = plan.optString("startDate", todayKey())
+            val currentDay = planDay(startDate, todayKey())
             val days = plan.optJSONArray("days") ?: JSONArray()
             val done = (p[PLAN_DONE] ?: emptySet()).toMutableSet()
             var changed = false
+
             for (di in 0 until days.length()) {
                 val day = days.optJSONObject(di) ?: continue
+                val dayNumber = day.optInt("dayNumber", di + 1)
+                if (dayNumber > currentDay) continue
                 val tasks = day.optJSONArray("tasks") ?: continue
                 for (ti in 0 until tasks.length()) {
                     val task = tasks.optJSONObject(ti) ?: continue
@@ -794,15 +886,28 @@ internal object AscendStore {
                         task.put("completedAt", System.currentTimeMillis())
                         if (!task.optBoolean("paidXp")) {
                             task.put("paidXp", true)
-                            awardXp(p, 15, "planTask", task.optString("title", "Plan task"), "plan-task:" + taskId)
+                            p[STATS_TASKS] = (p[STATS_TASKS] ?: 0) + 1
+                            updateStreak(p)
+                            val planId = plan.optString("id", "active")
+                            awardXp(
+                                p,
+                                15,
+                                "task",
+                                task.optString("title", "Plan task"),
+                                "plan:" + planId + ":d" + dayNumber + ":" + taskId
+                            )
                         }
                         done.add(taskId)
                     } else {
                         task.put("completionStatus", "pending")
-                        task.remove("completedAt")
+                        task.put("completedAt", JSONObject.NULL)
                         done.remove(taskId)
+                        // R10 keeps paid XP after a task is unchecked; re-completing never pays twice.
                     }
-                    val completeCount = (0 until tasks.length()).count { tasks.optJSONObject(it)?.optString("completionStatus") == "completed" }
+
+                    val completeCount = (0 until tasks.length()).count {
+                        tasks.optJSONObject(it)?.optString("completionStatus") == "completed"
+                    }
                     val dayComplete = tasks.length() > 0 && completeCount == tasks.length()
                     day.put("completionStatus", when {
                         dayComplete -> "completed"
@@ -811,7 +916,8 @@ internal object AscendStore {
                     })
                     if (dayComplete && !day.optBoolean("perfectPaid")) {
                         day.put("perfectPaid", true)
-                        awardXp(p, 25, "planDay", "Plan day complete", "plan-day:" + day.optInt("dayNumber"))
+                        p[STATS_PERFECT] = (p[STATS_PERFECT] ?: 0) + 1
+                        awardXp(p, 25, "bonus", "Perfect day bonus", "bonus:perfect")
                     }
                     changed = true
                     break
