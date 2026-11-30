@@ -268,12 +268,15 @@ private fun AscendApp() {
                         } else {
                             notice = "Обновляем твой план…"
                             val currentDay = base.optInt("currentDay", 1).coerceIn(1, 30)
+                            val existingMentorArray = base.optJSONArray("participatingMentorIds") ?: org.json.JSONArray()
+                            val requestMentors = if (mentors.isNotEmpty()) mentors else
+                                (0 until existingMentorArray.length()).map { existingMentorArray.optString(it) }
                             val result = AscendApi.revisePlan(
                                 clientId = snapshot.clientId.ifBlank { AscendStore.ensureClientId(context) },
                                 language = snapshot.language,
                                 basePlan = base,
                                 changeRequest = change,
-                                mentors = mentors,
+                                mentors = requestMentors.distinct(),
                                 currentDay = currentDay,
                                 preferences = preferences,
                                 addMentors = addMentors
