@@ -2,4 +2,5 @@
 <resources>
     <color name="ascend_background">#070709</color>
     <color name="ascend_accent">#C7FF68</color>
+    <color name="ic_launcher_background">#070709</color>
 </resources>
