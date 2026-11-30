@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(7, 7, 9)
         window.navigationBarColor = android.graphics.Color.rgb(7, 7, 9)
-        setContent { AscendTheme { AscendApp() } }
+        setContent { AscendApp() }
     }
 }
 
@@ -36,6 +36,7 @@ private fun AscendApp() {
     var selectedThreadMentors by rememberSaveable { mutableStateOf(listOf("barrett")) }
     var selectedThreadName by rememberSaveable { mutableStateOf("Barrett") }
     var planGoal by rememberSaveable { mutableStateOf("") }
+    var chatSending by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -84,6 +85,7 @@ private fun AscendApp() {
         else -> route
     }
 
+    AscendTheme(light = snapshot.theme == "light") {
     AscendScaffold(
         selectedTab = activeTab,
         onSelectTab = { tab -> route = tab },
@@ -146,25 +148,31 @@ private fun AscendApp() {
                 mentors = selectedThreadMentors,
                 onBack = { route = "chat" },
                 onOpenPlan = { route = "plan" },
+                sending = chatSending,
                 onSend = { text, image ->
                     scope.launch {
-                        val client = snapshot.clientId.ifBlank { AscendStore.ensureClientId(context) }
-                        val history = AscendStore.readChatMessages(snapshot.chatJson, selectedThreadId)
-                        val result = AscendApi.sendChat(
-                            context = context,
-                            clientId = client,
-                            language = snapshot.language,
-                            nickname = snapshot.nickname,
-                            threadId = selectedThreadId,
-                            mentors = selectedThreadMentors,
-                            history = history,
-                            text = text,
-                            image = image,
-                            allowCloudflareFallback = snapshot.cloudflareFallback,
-                            sharedMemory = snapshot.sharedMemory,
-                            groupName = selectedThreadName
-                        )
-                        notice = result.exceptionOrNull()?.message
+                        chatSending = true
+                        try {
+                            val client = snapshot.clientId.ifBlank { AscendStore.ensureClientId(context) }
+                            val history = AscendStore.readChatMessages(snapshot.chatJson, selectedThreadId)
+                            val result = AscendApi.sendChat(
+                                context = context,
+                                clientId = client,
+                                language = snapshot.language,
+                                nickname = snapshot.nickname,
+                                threadId = selectedThreadId,
+                                mentors = selectedThreadMentors,
+                                history = history,
+                                text = text,
+                                image = image,
+                                allowCloudflareFallback = snapshot.cloudflareFallback,
+                                sharedMemory = snapshot.sharedMemory,
+                                groupName = selectedThreadName
+                            )
+                            notice = result.exceptionOrNull()?.message
+                        } finally {
+                            chatSending = false
+                        }
                     }
                 }
             )
@@ -186,7 +194,7 @@ private fun AscendApp() {
                             conversation = history
                         )
                         result.onSuccess {
-                            AscendStore.savePlan(context, it.toString())
+                            AscendStore.savePlan(context, AscendStore.preparePlan(it))
                             planGoal = ""
                             notice = "План готов и сохранён на устройстве"
                         }.onFailure { notice = it.message ?: "Не удалось создать план" }
@@ -256,5 +264,6 @@ private fun AscendApp() {
             )
             else -> EmptyScreen("Раздел не найден", onBack = ::goBack)
         }
+    }
     }
 }
