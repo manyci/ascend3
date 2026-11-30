@@ -169,7 +169,16 @@ private fun AscendApp() {
                                 image = image,
                                 allowCloudflareFallback = snapshot.cloudflareFallback,
                                 sharedMemory = snapshot.sharedMemory,
-                                groupName = selectedThreadName
+                                groupName = selectedThreadName,
+                                activePlans = org.json.JSONArray().apply {
+                                    snapshot.dailyTasks.take(6).forEach { task ->
+                                        put(org.json.JSONObject()
+                                            .put("id", task.id.take(40))
+                                            .put("title", task.title.take(100))
+                                            .put("category", task.category.take(32))
+                                            .put("progressText", if (task.done) "done" else "pending"))
+                                    }
+                                }
                             )
                             val error = result.exceptionOrNull()
                             if (error != null) {
