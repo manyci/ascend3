@@ -27,6 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -37,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import com.caverock.androidsvg.SVG
 import java.util.Locale
 
 internal val Ink = Color(0xFF070709)
@@ -497,6 +503,55 @@ private fun GuideInfoCard(title: String, body: String, warning: Boolean = false)
 
 @Composable
 private fun PracticeMotionDemo(step: PracticeStep, view: String, phase: Int) {
+    val rigId = step.rigId
+    if (rigId == null) {
+        LegacyPracticeMotionDemo(step, view, phase)
+        return
+    }
+    val context = LocalContext.current
+    val phaseCount = step.phases.size.coerceIn(1, 3)
+    var visualPhase by remember(rigId) { mutableIntStateOf(0) }
+    LaunchedEffect(rigId, phase, phaseCount) {
+        if (phase >= 0) {
+            visualPhase = phase.coerceIn(0, phaseCount - 1)
+        } else {
+            visualPhase = 0
+            if (phaseCount > 1) {
+                while (true) {
+                    delay(1400)
+                    visualPhase = (visualPhase + 1) % phaseCount
+                }
+            }
+        }
+    }
+    val assetPath = remember(rigId, view, visualPhase) {
+        "practice_demos/rig_${rigId}_${view}_${visualPhase}.svg"
+    }
+    val svg by produceState<SVG?>(initialValue = null, assetPath) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { SVG.getFromAsset(context.assets, assetPath) }.getOrNull()
+        }
+    }
+    val drawable = svg
+    if (drawable == null) {
+        LegacyPracticeMotionDemo(step, view, phase)
+    } else {
+        Canvas(Modifier.fillMaxWidth().height(204.dp)) {
+            drawIntoCanvas { target ->
+                val nativeCanvas = target.nativeCanvas
+                nativeCanvas.save()
+                try {
+                    drawable.renderToCanvas(nativeCanvas)
+                } finally {
+                    nativeCanvas.restore()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegacyPracticeMotionDemo(step: PracticeStep, view: String, phase: Int) {
     val transition = rememberInfiniteTransition(label = "practice-demo")
     val motion by transition.animateFloat(
         initialValue = 0f,

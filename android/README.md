@@ -17,7 +17,8 @@ The native client is being ported against the ASCEND R10 web application and use
 - Progress photo archive with before/after comparison, private blur mode, and backup import/export including images.
 - R10's 16 achievements, locally persisted and restored through backups.
 - Native 30-day plan generation and revision using the existing plan API, including active plan merge behavior; progression mode is forwarded as the R10 cultureMode to mentor and plan endpoints.
-- All 37 R10 practice routines and 106 steps, with repetitions/sets, timers, phase selection, animated native movement diagrams, session stats, and resumable progress.
+- All 37 R10 practice routines and 106 steps, with repetitions/sets, timers, phase selection, session stats, and resumable progress.
+- Native AndroidSVG rendering for all 30 registered R10 anatomical SVG rigs, including source-defined views and phase variants; a native phase loop switches between the three technique states.
 - Progress photo archive with before/after comparison, private blur mode, and backup import/export including images.
 - Daily Android reminders at a user-selected local time, skipped when all daily tasks are complete and restored after reboot.
 - Theme, language, Standard/Looksmaxxing progression mode, privacy toggles, local data erase, and JSON backup export/import.
@@ -25,6 +26,8 @@ The native client is being ported against the ASCEND R10 web application and use
 ## Build
 
 Open the android/ directory in Android Studio, install Android SDK Platform 36, sync Gradle, and run the app configuration.
+
+For full anatomical demo assets, run `node android/scripts/generate-practice-demos.cjs` from the repository root (Node.js 22). The Android CI runs this automatically before compiling.
 
 For a debug APK run: cd android && ./gradlew assembleDebug
 
@@ -38,4 +41,4 @@ Plan state, chat history, profile, and progress are stored locally on the device
 
 ## Migration status
 
-The native app is an incremental port. Browser-only features that have not yet been reimplemented natively must not be described as complete. Remaining parity work includes matching the website's full-fidelity SVG/anatomical demo engine and completing end-to-end testing on physical Android devices across notification permission, alarm/reboot behavior, chat interruption, backup restoration, and plan lifecycle. The native migration remains an open draft and is not feature-complete until those checks pass.
+The native app is an incremental port. Browser-only features that have not yet been reimplemented natively must not be described as complete. Remaining parity work includes porting the remaining Canvas-only face/neck demonstrations and reproducing the website's continuous per-element CSS keyframe motion exactly (the native SVG port currently cycles through discrete source-defined phases). Physical-device end-to-end checks are also still required for notification permission, alarm/reboot and time-zone behavior, chat interruption, backup restoration, photo permissions, and plan lifecycle. The native migration remains an open draft and is not feature-complete until those checks pass.
