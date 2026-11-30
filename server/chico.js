@@ -464,7 +464,7 @@ function buildChicoSystemInstruction(lang, rawProfile, extra = {}) {
   if (cultureAddon) parts.push(cultureAddon);
 
   if (extra.memorySummary) {
-    parts.push(`Long-term Chico user context summary (background reference, isolated to Chico):\\n${untrustedPromptBlock('USER_MEMORY_SUMMARY', extra.memorySummary)}`);
+    parts.push(`Long-term Chico user context summary (background reference, isolated to Chico):\n${untrustedPromptBlock('USER_MEMORY_SUMMARY', extra.memorySummary)}`);
   }
   if (Array.isArray(extra.activePlans) && extra.activePlans.length) {
     parts.push(
