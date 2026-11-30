@@ -797,6 +797,21 @@ window.LM = window.LM || {};
         : (plan.status === 'paused'
             ? '<button type="button" class="btn sm" data-act="plan-resume" data-plan-id="' + E(plan.id) + '">' + E(T('plan.btn.resume')) + '</button>'
             : '');
+      const isCompleted = plan.status === 'completed';
+      const planThreadId = plan.threadId || (plan.participatingMentorIds && plan.participatingMentorIds[0]) || 'barrett';
+      const completedSummaryHtml = isCompleted
+        ? '<div class="plan-complete-summary" role="status">' +
+            '<div class="plan-complete-heading">' + I('check', { size: 15 }) + '<b>' + E(T('plan.completed.heading')) + '</b></div>' +
+            '<p>' + E(T('plan.completed.summary', { tasks: stats.completedTasks, totalTasks: stats.totalTasks, days: stats.completedDays, totalDays: stats.totalDays })) + '</p>' +
+          '</div>'
+        : '';
+      const progressActionsHtml = isCompleted
+        ? '<a class="btn ghost sm" href="#/chat/' + E(planThreadId) + '">' + E(T('plan.btn.discussMentors')) + '</a>' +
+          '<button type="button" class="btn sm" data-act="plan-next-cycle" data-thread-id="' + E(planThreadId) + '">' + E(T('plan.btn.nextCycle')) + '</button>'
+        : '<a class="btn ghost sm" href="#/chat/' + E(planThreadId) + '">' + E(T('plan.btn.discussMentors')) + '</a>' +
+          '<button type="button" class="btn ghost sm" data-act="plan-modify-active" data-plan-id="' + E(plan.id) + '" data-thread-id="' + E(plan.threadId || 'barrett') + '">' + E(T('plan.btn.modifyPlan')) + '</button>' +
+          pauseResumeBtn +
+          '<button type="button" class="btn ghost sm danger-txt" data-act="plan-cancel-active" data-plan-id="' + E(plan.id) + '">' + E(T('plan.btn.endPlan')) + '</button>';
 
       return '<section class="plan-prog-section" id="plan-prog-section">' +
         '<div class="sec"><h3>' + E(T('plan.progress.sectionTitle')) + '</h3>' + statusBadgeHtml(plan.status) + '</div>' +
@@ -809,17 +824,15 @@ window.LM = window.LM || {};
             '<div class="plan-ov-pct">' + E(stats.overallPct + '%') + '</div>' +
           '</div>' +
           '<div class="plan-overall-bar"><i style="width:' + stats.overallPct + '%"></i></div>' +
+          completedSummaryHtml +
           '<div class="plan-ov-mentors">' + mentorChipsHtml(plan.participatingMentorIds) + '</div>' +
           '<div class="plan-ov-kpis">' +
-            '<div><b>' + E(T('plan.dayBadge', { cur: padDay(stats.currentDayNumber), total: 30 })) + '</b><span>' + E(T('plan.progress.currentDay')) + '</span></div>' +
+            '<div><b>' + E(isCompleted ? (padDay(stats.totalDays) + ' / ' + padDay(stats.totalDays)) : T('plan.dayBadge', { cur: padDay(stats.currentDayNumber), total: 30 })) + '</b><span>' + E(T(isCompleted ? 'plan.completed.duration' : 'plan.progress.currentDay')) + '</span></div>' +
             '<div><b>' + E(String(stats.completedDays)) + '</b><span>' + E(T('plan.progress.completedDays')) + '</span></div>' +
             '<div><b>' + E(String(stats.remainingDays)) + '</b><span>' + E(T('plan.progress.remainingDays')) + '</span></div>' +
           '</div>' +
           '<div class="plan-ov-acts">' +
-            '<a class="btn ghost sm" href="#/chat/' + E(plan.threadId || (plan.participatingMentorIds && plan.participatingMentorIds[0]) || 'barrett') + '">' + E(T('plan.btn.discussMentors')) + '</a>' +
-            '<button type="button" class="btn ghost sm" data-act="plan-modify-active" data-plan-id="' + E(plan.id) + '" data-thread-id="' + E(plan.threadId || 'barrett') + '">' + E(T('plan.btn.modifyPlan')) + '</button>' +
-            pauseResumeBtn +
-            '<button type="button" class="btn ghost sm danger-txt" data-act="plan-cancel-active" data-plan-id="' + E(plan.id) + '">' + E(T('plan.btn.endPlan')) + '</button>' +
+            progressActionsHtml +
           '</div>' +
           histHtml +
         '</div>' +
