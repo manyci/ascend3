@@ -1,0 +1,485 @@
+package com.manyci.ascend
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.Random
+import java.util.UUID
+
+internal val Context.ascendDataStore by preferencesDataStore(name = "ascend_r10")
+
+internal data class GuideCategory(val id: String, val label: String, val code: String)
+internal data class Guide(
+    val id: String,
+    val category: String,
+    val title: String,
+    val description: String,
+    val improves: String,
+    val mechanism: String,
+    val steps: List<String>,
+    val frequency: String,
+    val timeline: String,
+    val risks: String,
+    val evidence: String,
+    val effectiveness: Int
+)
+internal data class HabitTask(val id: String, val title: String, val category: String, val xp: Int)
+internal data class GuideCatalog(
+    val categories: List<GuideCategory>,
+    val guides: List<Guide>,
+    val tasks: List<HabitTask>
+)
+
+internal data class DailyTask(
+    val id: String,
+    val title: String,
+    val category: String,
+    val xp: Int,
+    val isGuide: Boolean,
+    val guideId: String? = null,
+    val done: Boolean = false
+)
+
+internal data class HistoryItem(
+    val id: String,
+    val title: String,
+    val type: String,
+    val xp: Int,
+    val timestamp: Long
+)
+
+internal data class ChatMessage(
+    val id: String,
+    val role: String,
+    val text: String,
+    val sender: String,
+    val timestamp: Long,
+    val status: String = "sent"
+)
+
+internal data class AppSnapshot(
+    val xp: Int = 0,
+    val nickname: String = "Ascender",
+    val streak: Int = 0,
+    val bestStreak: Int = 0,
+    val statsTasks: Int = 0,
+    val statsGuides: Int = 0,
+    val statsPerfect: Int = 0,
+    val statsPhotos: Int = 0,
+    val dailyTasks: List<DailyTask> = emptyList(),
+    val studied: Set<String> = emptySet(),
+    val favorites: Set<String> = emptySet(),
+    val history: List<HistoryItem> = emptyList(),
+    val chatJson: String = "{}",
+    val planJson: String = "",
+    val planDone: Set<String> = emptySet(),
+    val theme: String = "dark",
+    val language: String = "ru",
+    val grain: Boolean = true,
+    val reduceMotion: Boolean = false,
+    val blurPhotos: Boolean = true,
+    val cloudflareFallback: Boolean = false,
+    val sharedMemory: Boolean = true,
+    val clientId: String = ""
+) {
+    val completedToday: Int get() = dailyTasks.count { it.done }
+    val totalToday: Int get() = dailyTasks.size
+}
+
+internal object AscendStore {
+    private val XP = intPreferencesKey("xp")
+    private val NICKNAME = stringPreferencesKey("nickname")
+    private val STREAK = intPreferencesKey("streak_current")
+    private val BEST_STREAK = intPreferencesKey("streak_best")
+    private val LAST_STREAK_DATE = stringPreferencesKey("streak_last_date")
+    private val STATS_TASKS = intPreferencesKey("stats_tasks")
+    private val STATS_GUIDES = intPreferencesKey("stats_guides")
+    private val STATS_PERFECT = intPreferencesKey("stats_perfect")
+    private val STATS_PHOTOS = intPreferencesKey("stats_photos")
+    private val DAILY_DATE = stringPreferencesKey("daily_date")
+    private val DAILY_IDS = stringPreferencesKey("daily_ids_json")
+    private val DAILY_DONE = stringSetPreferencesKey("daily_done")
+    private val PERFECT_PAID = booleanPreferencesKey("perfect_paid")
+    private val STUDIED = stringSetPreferencesKey("studied_guides")
+    private val FAVORITES = stringSetPreferencesKey("favorite_guides")
+    private val HISTORY = stringPreferencesKey("progress_history_json")
+    private val CHATS = stringPreferencesKey("chat_threads_json")
+    private val PLAN = stringPreferencesKey("personal_plan_json")
+    private val PLAN_DONE = stringSetPreferencesKey("personal_plan_done")
+    private val THEME = stringPreferencesKey("theme")
+    private val LANGUAGE = stringPreferencesKey("language")
+    private val GRAIN = booleanPreferencesKey("grain")
+    private val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+    private val BLUR_PHOTOS = booleanPreferencesKey("blur_photos")
+    private val CF_FALLBACK = booleanPreferencesKey("cloudflare_fallback")
+    private val SHARED_MEMORY = booleanPreferencesKey("shared_memory")
+    private val CLIENT_ID = stringPreferencesKey("client_id")
+
+    fun observe(context: Context, catalog: GuideCatalog): Flow<AppSnapshot> =
+        context.ascendDataStore.data.map { it.toSnapshot(catalog) }
+
+    fun loadCatalog(context: Context): GuideCatalog {
+        val root = context.assets.open("guide_catalog.json").bufferedReader().use { JSONObject(it.readText()) }
+        val categoryJson = root.optJSONArray("categories") ?: JSONArray()
+        val guideJson = root.optJSONArray("guides") ?: JSONArray()
+        val taskJson = root.optJSONArray("tasks") ?: JSONArray()
+        val categories = (0 until categoryJson.length()).mapNotNull { i ->
+            categoryJson.optJSONObject(i)?.let {
+                GuideCategory(it.optString("id"), it.optString("label"), it.optString("code"))
+            }
+        }
+        val guides = (0 until guideJson.length()).mapNotNull { i ->
+            guideJson.optJSONObject(i)?.let { item ->
+                Guide(
+                    id = item.optString("id"),
+                    category = item.optString("category"),
+                    title = item.optString("title"),
+                    description = item.optString("description"),
+                    improves = item.optString("improves"),
+                    mechanism = item.optString("mechanism"),
+                    steps = item.optJSONArray("steps").asStringList(),
+                    frequency = item.optString("frequency"),
+                    timeline = item.optString("timeline"),
+                    risks = item.optString("risks"),
+                    evidence = item.optString("evidence"),
+                    effectiveness = item.optInt("effectiveness", 1)
+                )
+            }
+        }
+        val tasks = (0 until taskJson.length()).mapNotNull { i ->
+            taskJson.optJSONObject(i)?.let {
+                HabitTask(
+                    id = it.optString("id"),
+                    title = it.optString("title"),
+                    category = it.optString("category"),
+                    xp = it.optInt("xp", 10)
+                )
+            }
+        }
+        return GuideCatalog(categories, guides, tasks)
+    }
+
+    private fun JSONArray?.asStringList(): List<String> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
+    }
+
+    private fun Preferences.toSnapshot(catalog: GuideCatalog): AppSnapshot {
+        val studied = this[STUDIED] ?: emptySet()
+        val done = this[DAILY_DONE] ?: emptySet()
+        val ids = try {
+            val a = JSONArray(this[DAILY_IDS] ?: "[]")
+            (0 until a.length()).map { a.optString(it) }
+        } catch (_: Exception) { emptyList() }
+        val daily = ids.mapNotNull { id ->
+            if (id.startsWith("guide:")) {
+                val guideId = id.removePrefix("guide:")
+                val guide = catalog.guides.firstOrNull { it.id == guideId } ?: return@mapNotNull null
+                DailyTask(id, guide.title, guide.category, 0, true, guideId, id in done)
+            } else {
+                val task = catalog.tasks.firstOrNull { it.id == id } ?: return@mapNotNull null
+                DailyTask(id, task.title, task.category, task.xp, false, null, id in done)
+            }
+        }
+        return AppSnapshot(
+            xp = this[XP] ?: 0,
+            nickname = this[NICKNAME] ?: "Ascender",
+            streak = this[STREAK] ?: 0,
+            bestStreak = this[BEST_STREAK] ?: 0,
+            statsTasks = this[STATS_TASKS] ?: 0,
+            statsGuides = this[STATS_GUIDES] ?: 0,
+            statsPerfect = this[STATS_PERFECT] ?: 0,
+            statsPhotos = this[STATS_PHOTOS] ?: 0,
+            dailyTasks = daily,
+            studied = studied,
+            favorites = this[FAVORITES] ?: emptySet(),
+            history = parseHistory(this[HISTORY] ?: "[]"),
+            chatJson = this[CHATS] ?: "{}",
+            planJson = this[PLAN] ?: "",
+            planDone = this[PLAN_DONE] ?: emptySet(),
+            theme = this[THEME] ?: "dark",
+            language = this[LANGUAGE] ?: "ru",
+            grain = this[GRAIN] ?: true,
+            reduceMotion = this[REDUCE_MOTION] ?: false,
+            blurPhotos = this[BLUR_PHOTOS] ?: true,
+            cloudflareFallback = this[CF_FALLBACK] ?: false,
+            sharedMemory = this[SHARED_MEMORY] ?: true,
+            clientId = this[CLIENT_ID] ?: ""
+        )
+    }
+
+    private fun parseHistory(raw: String): List<HistoryItem> = try {
+        val a = JSONArray(raw)
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            HistoryItem(
+                id = o.optString("id"),
+                title = o.optString("title"),
+                type = o.optString("type"),
+                xp = o.optInt("xp"),
+                timestamp = o.optLong("timestamp")
+            )
+        }
+    } catch (_: Exception) { emptyList() }
+
+    fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    suspend fun ensureClientId(context: Context): String {
+        var result = ""
+        context.ascendDataStore.edit { p ->
+            result = p[CLIENT_ID]?.takeIf(String::isNotBlank)
+                ?: ("asc_" + UUID.randomUUID().toString().replace("-", ""))
+            p[CLIENT_ID] = result
+        }
+        return result
+    }
+
+    suspend fun ensureToday(context: Context, catalog: GuideCatalog) {
+        val today = todayKey()
+        context.ascendDataStore.edit { p ->
+            if (p[DAILY_DATE] != today) {
+                val studied = p[STUDIED] ?: emptySet()
+                val guidePool = catalog.guides.filterNot { it.id in studied }.ifEmpty { catalog.guides }
+                val guide = guidePool.getOrNull(Random(today.hashCode().toLong()).nextInt(guidePool.size.coerceAtLeast(1)))
+                val habits = catalog.tasks.shuffled(Random((today + ":habits").hashCode().toLong())).take(3)
+                val ids = JSONArray()
+                guide?.let { ids.put("guide:" + it.id) }
+                habits.forEach { ids.put(it.id) }
+                p[DAILY_DATE] = today
+                p[DAILY_IDS] = ids.toString()
+                p[DAILY_DONE] = emptySet()
+                p[PERFECT_PAID] = false
+                val last = p[LAST_STREAK_DATE]
+                if (last != null && daysBetween(last, today) > 1) p[STREAK] = 0
+            }
+        }
+    }
+
+    suspend fun toggleDailyTask(context: Context, task: DailyTask) {
+        if (task.isGuide) return
+        context.ascendDataStore.edit { p ->
+            val done = (p[DAILY_DONE] ?: emptySet()).toMutableSet()
+            val completing = task.id !in done
+            if (completing) {
+                done.add(task.id)
+                p[STATS_TASKS] = (p[STATS_TASKS] ?: 0) + 1
+                awardXp(p, task.xp, "task", task.title, "task:" + task.id)
+                updateStreak(p)
+            } else {
+                done.remove(task.id)
+                p[STATS_TASKS] = ((p[STATS_TASKS] ?: 0) - 1).coerceAtLeast(0)
+                removeHistoryAndXp(p, "task:" + task.id, task.xp)
+                if (p[PERFECT_PAID] == true) {
+                    p[PERFECT_PAID] = false
+                    p[STATS_PERFECT] = ((p[STATS_PERFECT] ?: 0) - 1).coerceAtLeast(0)
+                    removeHistoryAndXp(p, "bonus:perfect", 25)
+                }
+            }
+            p[DAILY_DONE] = done
+            val allIds = try {
+                val a = JSONArray(p[DAILY_IDS] ?: "[]")
+                (0 until a.length()).map { a.optString(it) }
+            } catch (_: Exception) { emptyList() }
+            if (completing && allIds.isNotEmpty() && allIds.all { it in done } && p[PERFECT_PAID] != true) {
+                p[PERFECT_PAID] = true
+                p[STATS_PERFECT] = (p[STATS_PERFECT] ?: 0) + 1
+                awardXp(p, 25, "bonus", "Perfect day", "bonus:perfect")
+            }
+        }
+    }
+
+    suspend fun studyGuide(context: Context, guide: Guide) {
+        context.ascendDataStore.edit { p ->
+            val studied = (p[STUDIED] ?: emptySet()).toMutableSet()
+            val firstStudy = studied.add(guide.id)
+            p[STUDIED] = studied
+            if (firstStudy) p[STATS_GUIDES] = (p[STATS_GUIDES] ?: 0) + 1
+            val done = (p[DAILY_DONE] ?: emptySet()).toMutableSet()
+            val guideTaskId = "guide:" + guide.id
+            if (guideTaskId in try {
+                    val a = JSONArray(p[DAILY_IDS] ?: "[]")
+                    (0 until a.length()).map { a.optString(it) }
+                } catch (_: Exception) { emptyList() }
+            ) done.add(guideTaskId)
+            p[DAILY_DONE] = done
+            addHistory(p, "guide:" + guide.id, "Studied: " + guide.title, "guide", 0)
+        }
+    }
+
+    suspend fun toggleFavorite(context: Context, guideId: String) {
+        context.ascendDataStore.edit { p ->
+            val favorites = (p[FAVORITES] ?: emptySet()).toMutableSet()
+            if (!favorites.add(guideId)) favorites.remove(guideId)
+            p[FAVORITES] = favorites
+        }
+    }
+
+    private fun awardXp(p: androidx.datastore.preferences.core.MutablePreferences, xp: Int, type: String, title: String, ref: String) {
+        if (xp <= 0) return
+        p[XP] = (p[XP] ?: 0) + xp
+        addHistory(p, ref, title, type, xp)
+    }
+
+    private fun addHistory(p: androidx.datastore.preferences.core.MutablePreferences, id: String, title: String, type: String, xp: Int) {
+        val items = try { JSONArray(p[HISTORY] ?: "[]") } catch (_: Exception) { JSONArray() }
+        val next = JSONArray()
+        next.put(
+            JSONObject()
+                .put("id", id + ":" + System.currentTimeMillis())
+                .put("ref", id)
+                .put("title", title.take(160))
+                .put("type", type)
+                .put("xp", xp)
+                .put("timestamp", System.currentTimeMillis())
+        )
+        for (i in 0 until items.length().coerceAtMost(999)) next.put(items.getJSONObject(i))
+        p[HISTORY] = next.toString()
+    }
+
+    private fun removeHistoryAndXp(p: androidx.datastore.preferences.core.MutablePreferences, ref: String, fallbackXp: Int) {
+        val items = try { JSONArray(p[HISTORY] ?: "[]") } catch (_: Exception) { JSONArray() }
+        val next = JSONArray()
+        var removed = false
+        for (i in 0 until items.length()) {
+            val o = items.optJSONObject(i) ?: continue
+            if (!removed && o.optString("ref") == ref) {
+                p[XP] = ((p[XP] ?: 0) - o.optInt("xp", fallbackXp)).coerceAtLeast(0)
+                removed = true
+            } else next.put(o)
+        }
+        if (!removed) p[XP] = ((p[XP] ?: 0) - fallbackXp).coerceAtLeast(0)
+        p[HISTORY] = next.toString()
+    }
+
+    private fun updateStreak(p: androidx.datastore.preferences.core.MutablePreferences) {
+        val today = todayKey()
+        if (p[LAST_STREAK_DATE] == today) return
+        val last = p[LAST_STREAK_DATE]
+        val next = if (last != null && daysBetween(last, today) == 1) (p[STREAK] ?: 0) + 1 else 1
+        p[STREAK] = next
+        p[BEST_STREAK] = maxOf(p[BEST_STREAK] ?: 0, next)
+        p[LAST_STREAK_DATE] = today
+    }
+
+    private fun daysBetween(a: String, b: String): Int {
+        return try {
+            val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val da = fmt.parse(a) ?: return 0
+            val db = fmt.parse(b) ?: return 0
+            val ca = Calendar.getInstance().apply { time = da; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+            val cb = Calendar.getInstance().apply { time = db; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+            ((cb.timeInMillis - ca.timeInMillis) / 86_400_000L).toInt()
+        } catch (_: Exception) { 0 }
+    }
+
+    suspend fun updateNickname(context: Context, value: String) {
+        context.ascendDataStore.edit { it[NICKNAME] = value.trim().take(32).ifBlank { "Ascender" } }
+    }
+
+    suspend fun updateSetting(context: Context, key: String, value: String) {
+        context.ascendDataStore.edit { p ->
+            when (key) {
+                "theme" -> p[THEME] = value
+                "language" -> p[LANGUAGE] = value
+            }
+        }
+    }
+
+    suspend fun updateToggle(context: Context, key: String, value: Boolean) {
+        context.ascendDataStore.edit { p ->
+            when (key) {
+                "grain" -> p[GRAIN] = value
+                "reduceMotion" -> p[REDUCE_MOTION] = value
+                "blurPhotos" -> p[BLUR_PHOTOS] = value
+                "cloudflareFallback" -> p[CF_FALLBACK] = value
+                "sharedMemory" -> p[SHARED_MEMORY] = value
+            }
+        }
+    }
+
+    fun readChatMessages(raw: String, threadId: String): List<ChatMessage> = try {
+        val array = JSONObject(raw).optJSONArray(threadId) ?: JSONArray()
+        (0 until array.length()).mapNotNull { i ->
+            val o = array.optJSONObject(i) ?: return@mapNotNull null
+            ChatMessage(
+                id = o.optString("id"),
+                role = o.optString("role", "assistant"),
+                text = o.optString("text"),
+                sender = o.optString("sender", threadId),
+                timestamp = o.optLong("timestamp"),
+                status = o.optString("status", "sent")
+            )
+        }
+    } catch (_: Exception) { emptyList() }
+
+    suspend fun saveChatMessages(context: Context, threadId: String, messages: List<ChatMessage>) {
+        context.ascendDataStore.edit { p ->
+            val root = try { JSONObject(p[CHATS] ?: "{}") } catch (_: Exception) { JSONObject() }
+            val arr = JSONArray()
+            messages.takeLast(400).forEach { m ->
+                arr.put(
+                    JSONObject()
+                        .put("id", m.id)
+                        .put("role", m.role)
+                        .put("text", m.text.take(8000))
+                        .put("sender", m.sender)
+                        .put("timestamp", m.timestamp)
+                        .put("status", m.status)
+                )
+            }
+            root.put(threadId, arr)
+            p[CHATS] = root.toString()
+        }
+    }
+
+    suspend fun savePlan(context: Context, raw: String) {
+        context.ascendDataStore.edit { it[PLAN] = raw }
+    }
+
+    suspend fun togglePlanTask(context: Context, taskId: String) {
+        context.ascendDataStore.edit { p ->
+            val done = (p[PLAN_DONE] ?: emptySet()).toMutableSet()
+            if (!done.add(taskId)) done.remove(taskId)
+            p[PLAN_DONE] = done
+        }
+    }
+
+    suspend fun clearAll(context: Context) {
+        context.ascendDataStore.edit { it.clear() }
+    }
+
+    fun buildBackup(snapshot: AppSnapshot): String {
+        val state = JSONObject()
+            .put("version", 3)
+            .put("xp", snapshot.xp)
+            .put("profile", JSONObject().put("nickname", snapshot.nickname))
+            .put("streak", JSONObject().put("current", snapshot.streak).put("best", snapshot.bestStreak))
+            .put("stats", JSONObject().put("tasks", snapshot.statsTasks).put("guides", snapshot.statsGuides).put("perfect", snapshot.statsPerfect).put("photos", snapshot.statsPhotos))
+            .put("studied", JSONObject())
+            .put("favorites", JSONArray(snapshot.favorites.toList()))
+        snapshot.studied.forEach { state.getJSONObject("studied").put(it, System.currentTimeMillis()) }
+        val plans = JSONObject().put("nativePlanJson", snapshot.planJson).put("completedTaskIds", JSONArray(snapshot.planDone.toList()))
+        return JSONObject()
+            .put("app", "ascend")
+            .put("format", 2)
+            .put("schema", 3)
+            .put("exportedAt", Date().toString())
+            .put("state", state)
+            .put("plans", plans)
+            .put("nativeChats", JSONObject(snapshot.chatJson))
+            .toString(2)
+    }
+}
