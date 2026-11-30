@@ -33,7 +33,8 @@ internal object AscendApi {
         image: ImagePayload? = null,
         allowCloudflareFallback: Boolean = false,
         sharedMemory: Boolean = true,
-        groupName: String? = null
+        groupName: String? = null,
+        activePlans: JSONArray = JSONArray()
     ): Result<List<ChatMessage>> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanText = text.trim().take(1500)
@@ -42,7 +43,11 @@ internal object AscendApi {
                 "Выбери действующих AI-наставников."
             }
             val localId = "msg_" + UUID.randomUUID().toString().replace("-", "")
-            val outgoing = ChatMessage(localId, "user", cleanText, "user", System.currentTimeMillis(), "sending")
+            if (image != null) {
+                require(image.sizeBytes in 1..3_000_000) { "Размер изображения превышает лимит ASCEND." }
+                require(image.mimeType in setOf("image/jpeg", "image/png", "image/webp")) { "Формат изображения не поддерживается." }
+            }
+            val outgoing = ChatMessage(localId, "user", cleanText, "user", System.currentTimeMillis(), "sending", image != null)
             val pending = history + outgoing
             AscendStore.saveChatMessages(context, threadId, pending)
 
@@ -52,7 +57,7 @@ internal object AscendApi {
                 .put("message", cleanText)
                 .put("profile", JSONObject().put("nickname", nickname.take(32)))
                 .put("messages", historyForApi(history, threadId))
-                .put("activePlans", JSONArray())
+                .put("activePlans", activePlans)
                 .put("cultureMode", "standard")
 
             if (mentors.size == 1) {
@@ -88,6 +93,7 @@ internal object AscendApi {
 
             val endpoint = when {
                 mentors.size == 1 -> "/api/" + mentors.first() + "/chat"
+                threadId.startsWith("grp_") -> "/api/trio/chat"
                 mentors.size == 2 -> "/api/duo/chat"
                 else -> "/api/trio/chat"
             }
@@ -117,9 +123,16 @@ internal object AscendApi {
         history.filter { it.status == "sent" && (it.role == "user" || it.role == "assistant") }
             .takeLast(max)
             .forEach { message ->
+                val messageText = when {
+                    message.text.isNotBlank() && message.hasAttachment -> "[Прикреплено фото] " + message.text
+                    message.text.isNotBlank() -> message.text
+                    message.hasAttachment -> "[Пользователь отправил фото]"
+                    else -> ""
+                }
+                if (messageText.isBlank()) return@forEach
                 val item = JSONObject()
                     .put("role", message.role)
-                    .put("text", message.text.take(1000))
+                    .put("text", messageText.take(1000))
                 if (group && message.role == "assistant" && message.sender in setOf("barrett", "chico", "sean")) {
                     item.put("sender", message.sender)
                 }
