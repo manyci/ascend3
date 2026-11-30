@@ -102,7 +102,7 @@ function readProviderRouterConfig(overrides = {}) {
   const defaultTimeoutMs = isVercelRuntime ? 8500 : 25000;
   const rawTimeout = overrides.timeoutMs !== undefined ? Number(overrides.timeoutMs) : Number(process.env.AI_TIMEOUT_MS);
   const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0
-    ? Math.max(250, Math.min(28000, rawTimeout))
+    ? Math.max(250, Math.min(55000, rawTimeout))
     : defaultTimeoutMs;
 
   const rawPrimaryFallback = overrides.primaryFallbackTimeoutMs !== undefined
