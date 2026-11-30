@@ -137,7 +137,8 @@ private fun AscendApp() {
                 snapshot = snapshot,
                 onOpenThread = ::openThread,
                 onCreateGroup = { name, mentors ->
-                    val id = "grp_" + mentors.joinToString("_")
+                    val id = "grp_" + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+                    scope.launch { AscendStore.saveGroup(context, id, name, mentors) }
                     openThread(id, mentors, name)
                 }
             )
@@ -169,7 +170,11 @@ private fun AscendApp() {
                                 sharedMemory = snapshot.sharedMemory,
                                 groupName = selectedThreadName
                             )
-                            notice = result.exceptionOrNull()?.message
+                            val error = result.exceptionOrNull()
+                            if (error != null) {
+                                AscendStore.markChatError(context, selectedThreadId, error.message ?: "Не удалось получить ответ")
+                                notice = error.message ?: "Не удалось получить ответ"
+                            }
                         } finally {
                             chatSending = false
                         }
