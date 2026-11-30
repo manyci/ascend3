@@ -42,6 +42,7 @@ private fun AscendApp() {
     LaunchedEffect(Unit) {
         AscendStore.ensureToday(context, catalog)
         AscendStore.ensureClientId(context)
+        AscendStore.refreshPlanLifecycle(context)
     }
 
     val selectedGuide = catalog.guides.firstOrNull { it.id == selectedGuideId }
@@ -230,6 +231,8 @@ private fun AscendApp() {
                     }
                 },
                 onToggleTask = { id -> scope.launch { AscendStore.togglePlanTask(context, id) } },
+                onPause = { scope.launch { AscendStore.pausePlan(context) } },
+                onResume = { scope.launch { AscendStore.resumePlan(context) } },
                 onBack = ::goBack
             )
             "progress" -> ProgressScreen(
