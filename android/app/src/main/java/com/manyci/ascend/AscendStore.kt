@@ -85,7 +85,8 @@ internal data class ChatMessage(
     val followUps: List<String> = emptyList(),
     val emotion: String = "neutral",
     val error: String? = null,
-    val autonomous: Boolean = false
+    val autonomous: Boolean = false,
+    val failedTargets: List<String> = emptyList()
 )
 
 internal data class AppSnapshot(
@@ -800,7 +801,11 @@ internal object AscendStore {
                 } ?: emptyList(),
                 emotion = o.optString("emotion", "neutral"),
                 error = if (o.isNull("error")) null else o.optString("error").takeIf(String::isNotBlank),
-                autonomous = o.optBoolean("autonomous", false)
+                autonomous = o.optBoolean("autonomous", false),
+                failedTargets = o.optJSONArray("failedTargets")?.let { values ->
+                    (0 until values.length()).map { values.optString(it) }
+                        .filter { it in setOf("barrett", "chico", "sean") }.distinct().take(3)
+                } ?: emptyList()
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -824,6 +829,7 @@ internal object AscendStore {
                         .put("emotion", m.emotion.take(24))
                         .put("error", m.error?.take(400) ?: JSONObject.NULL)
                         .put("autonomous", m.autonomous)
+                        .put("failedTargets", JSONArray(m.failedTargets.take(3)))
                 )
             }
             root.put(threadId, arr)

@@ -279,7 +279,11 @@ internal fun ChatThreadScreen(
                                     ) { Text("Изменить", fontSize = 10.sp, color = Muted) }
                                     if (message.status == "error") {
                                         TextButton(onClick = { onRetry(message) }, enabled = !sending) {
-                                            Text("Повторить", fontSize = 10.sp, color = Orange)
+                                            val failed = message.failedTargets
+                                            Text(
+                                                if (failed.isEmpty()) "Повторить" else "Повторить: " + failed.joinToString(", ") { it.replaceFirstChar(Char::uppercase) },
+                                                fontSize = 10.sp, color = Orange
+                                            )
                                         }
                                     }
                                 } else {

@@ -113,7 +113,8 @@ private fun AscendApp() {
     suspend fun performChatSend(
         text: String,
         image: ImagePayload? = null,
-        existingMessage: ChatMessage? = null
+        existingMessage: ChatMessage? = null,
+        retryTargets: List<String>? = null
     ) {
         if (chatSending) return
         val allMessages = AscendStore.readChatMessages(snapshot.chatJson, selectedThreadId)
@@ -132,6 +133,11 @@ private fun AscendApp() {
             return
         }
         val history = if (existingMessage == null) allMessages else allMessages.take(targetIndex)
+        val preservedReplies = if (retryTargets.isNullOrEmpty() || existingMessage == null) emptyList() else {
+            allMessages.drop(targetIndex + 1).filter {
+                it.role == "assistant" && it.replyToId == existingMessage.id && it.sender !in retryTargets
+            }
+        }
         chatSending = true
         try {
             val client = snapshot.clientId.ifBlank { AscendStore.ensureClientId(context) }
@@ -157,7 +163,9 @@ private fun AscendApp() {
                             .put("progressText", if (task.done) "done" else "pending"))
                     }
                 },
-                existingMessageId = existingMessage?.id
+                existingMessageId = existingMessage?.id,
+                retryTargets = retryTargets,
+                preservedReplies = preservedReplies
             )
             val error = result.exceptionOrNull()
             if (error != null) {
@@ -260,7 +268,13 @@ private fun AscendApp() {
                 onOpenPlan = { route = "plan" },
                 sending = chatSending,
                 onSend = { text, image -> scope.launch { performChatSend(text, image) } },
-                onRetry = { message -> scope.launch { performChatSend(message.text, existingMessage = message) } },
+                onRetry = { message -> scope.launch {
+                    performChatSend(
+                        message.text,
+                        existingMessage = message,
+                        retryTargets = message.failedTargets.takeIf { it.isNotEmpty() }
+                    )
+                } },
                 onEdit = { message, text -> scope.launch { performChatSend(text, existingMessage = message) } },
                 onRegenerate = { assistant ->
                     scope.launch {

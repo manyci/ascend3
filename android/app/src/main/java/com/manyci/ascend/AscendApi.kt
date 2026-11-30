@@ -36,7 +36,8 @@ internal object AscendApi {
         groupName: String? = null,
         activePlans: JSONArray = JSONArray(),
         existingMessageId: String? = null,
-        retryTargets: List<String>? = null
+        retryTargets: List<String>? = null,
+        preservedReplies: List<ChatMessage> = emptyList()
     ): Result<List<ChatMessage>> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanText = text.trim().take(1500)
@@ -51,7 +52,7 @@ internal object AscendApi {
                 require(image.mimeType in setOf("image/jpeg", "image/png", "image/webp")) { "Формат изображения не поддерживается." }
             }
             val outgoing = ChatMessage(localId, "user", cleanText, "user", System.currentTimeMillis(), "sending", image != null)
-            val pending = history + outgoing
+            val pending = history + outgoing + preservedReplies
             AscendStore.saveChatMessages(context, threadId, pending)
 
             val request = JSONObject()
@@ -104,6 +105,18 @@ internal object AscendApi {
             }
             val json = post(endpoint, clientId, request)
             val data = json.optJSONObject("data") ?: JSONObject()
+            val failedTargets = if (mentors.size > 1) {
+                val results = data.optJSONObject("results")
+                val requested = data.optJSONArray("requestedTargets") ?: JSONArray().apply {
+                    (retryTargets?.takeIf { it.isNotEmpty() } ?: mentors).forEach { put(it) }
+                }
+                (0 until requested.length()).map { requested.optString(it) }
+                    .filter { mentor ->
+                        val result = results?.optJSONObject(mentor)
+                        val resultData = result?.optJSONObject("data")
+                        !result?.optBoolean("ok", false).orFalse() || resultData?.optString("reply").isNullOrBlank()
+                    }.distinct().take(3)
+            } else emptyList()
             val replies = if (mentors.size == 1) {
                 val reply = data.optString("reply")
                 require(reply.isNotBlank()) { "Сервер не вернул ответ наставника." }
@@ -117,13 +130,23 @@ internal object AscendApi {
             } else {
                 parseGroupReplies(data.opt("replies") ?: data.opt("results"), mentors)
             }
-            require(replies.isNotEmpty()) { "Сервер не вернул ответы наставников." }
-            val finalMessages = pending.map { if (it.id == localId) it.copy(status = "sent", error = null) else it } +
-                replies.map { it.copy(replyToId = localId) }
+            require(replies.isNotEmpty() || failedTargets.isNotEmpty()) { "Сервер не вернул ответы наставников." }
+            val failureNote = if (failedTargets.isNotEmpty()) {
+                "Не ответили: " + failedTargets.joinToString(", ") { it.replaceFirstChar(Char::uppercase) }
+            } else null
+            val finalMessages = pending.map {
+                if (it.id == localId) it.copy(
+                    status = if (failedTargets.isEmpty()) "sent" else "error",
+                    error = failureNote,
+                    failedTargets = failedTargets
+                ) else it
+            } + replies.map { it.copy(replyToId = localId) }
             AscendStore.saveChatMessages(context, threadId, finalMessages)
             replies
         }
     }
+
+    private fun Boolean?.orFalse(): Boolean = this == true
 
     private fun historyForApi(history: List<ChatMessage>, threadId: String): JSONArray {
         val group = threadId == "duo" || threadId == "trio" || threadId.startsWith("grp_")
