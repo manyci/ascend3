@@ -107,6 +107,24 @@ internal fun ChatListScreen(
                     Text(count.toString() + " сообщений", color = Muted, fontSize = 10.sp)
                 }
             }
+            val customGroups = try { org.json.JSONObject(snapshot.groupsJson) } catch (_: Exception) { org.json.JSONObject() }
+            val groupKeys = customGroups.keys().asSequence().filter { it !in setOf("barrett", "chico", "sean", "duo", "trio") }.toList()
+            groupKeys.forEach { id ->
+                val meta = customGroups.optJSONObject(id) ?: org.json.JSONObject()
+                val name = meta.optString("name", "Моя группа")
+                val mentorsJson = meta.optJSONArray("mentors") ?: org.json.JSONArray()
+                val mentors = (0 until mentorsJson.length()).map { mentorsJson.optString(it) }
+                val count = AscendStore.readChatMessages(snapshot.chatJson, id).size
+                Row(
+                    Modifier.fillMaxWidth().clickable { onOpenThread(id, mentors, name) }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.ChatBubble, null, tint = Purple, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(name, color = Paper, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(count.toString() + " сообщений", color = Muted, fontSize = 10.sp)
+                }
+            }
         }
     }
     if (showCreate) CreateGroupDialog(
