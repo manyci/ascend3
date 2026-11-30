@@ -6,6 +6,7 @@
 
 const { untrustedPromptBlock } = require('./prompt-security');
 const express = require('express');
+const { createAIBudgetMiddleware } = require('./ai-budget');
 const crypto = require('crypto');
 const {
   DEFAULT_GEMINI_MODEL,
@@ -870,6 +871,7 @@ function createBarrettRouter(options = {}) {
 
   // Scoped JSON parser strictly for Barrett API routes (keeps payload under Vercel Hobby 4.5MB limit)
   router.use(express.json({ limit: '4.5mb', strict: true }));
+  router.use(createAIBudgetMiddleware('barrett'));
 
   router.use((err, req, res, next) => {
     const requestId = createRequestId();
