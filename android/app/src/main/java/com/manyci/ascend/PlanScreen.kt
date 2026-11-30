@@ -49,9 +49,10 @@ internal fun PlanScreen(
     val proposal = remember(proposalJson) { try { JSONObject(proposalJson).takeIf { it.length() > 0 } } catch (_: Exception) { null } }
     val proposedPlan = proposal?.optJSONObject("plan")
     val proposalMode = proposal?.optString("mode", "new") ?: "new"
-    var experience by rememberSaveable { mutableStateOf("beginner") }
-    var dailyMinutes by rememberSaveable { mutableIntStateOf(30) }
+    var experience by rememberSaveable { mutableStateOf("") }
+    var dailyMinutes by rememberSaveable { mutableIntStateOf(0) }
     var priorities by rememberSaveable { mutableStateOf("") }
+    var personalPreferences by rememberSaveable { mutableStateOf("") }
     var routine by rememberSaveable { mutableStateOf("") }
     var limitations by rememberSaveable { mutableStateOf("") }
     var mentors by rememberSaveable { mutableStateOf(setOf("barrett")) }
@@ -62,8 +63,9 @@ internal fun PlanScreen(
 
     fun preferences(): JSONObject = JSONObject()
         .put("experienceLevel", experience)
-        .put("dailyTimeMinutes", dailyMinutes)
+        .put("dailyTimeMinutes", if (dailyMinutes > 0) dailyMinutes else JSONObject.NULL)
         .put("priorities", priorities.trim())
+        .put("personalPreferences", personalPreferences.trim())
         .put("currentRoutine", routine.trim())
         .put("limitations", limitations.trim())
 
@@ -136,14 +138,19 @@ internal fun PlanScreen(
                     Spacer(Modifier.height(12.dp))
                     Text("УРОВЕНЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = experience.isBlank(), onClick = { experience = "" }, label = { Text("Любой", fontSize = 10.sp) })
                         listOf("beginner" to "Начинающий", "intermediate" to "Средний", "advanced" to "Продвинутый").forEach { (id, label) ->
                             FilterChip(selected = experience == id, onClick = { experience = id }, label = { Text(label, fontSize = 10.sp) })
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Text("ВРЕМЯ В ДЕНЬ · " + dailyMinutes + " МИН", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Slider(value = dailyMinutes.toFloat(), onValueChange = { dailyMinutes = it.toInt() }, valueRange = 10f..90f, steps = 7)
-                    PlanPreferences(priorities, { priorities = it }, routine, { routine = it }, limitations, { limitations = it })
+                    Text("ВРЕМЯ В ДЕНЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0, 10, 20, 30, 45, 60).forEach { minutes ->
+                            FilterChip(selected = dailyMinutes == minutes, onClick = { dailyMinutes = minutes }, label = { Text(if (minutes == 0) "Любое" else "$minutes мин", fontSize = 9.sp) })
+                        }
+                    }
+                    PlanPreferences(priorities, { priorities = it }, personalPreferences, { personalPreferences = it }, routine, { routine = it }, limitations, { limitations = it })
                     Spacer(Modifier.height(10.dp))
                     Text("НАСТАВНИКИ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     MentorChecks(mentors) { mentors = it }
@@ -214,6 +221,7 @@ internal fun PlanScreen(
                         Text("Что нужно изменить?", color = Paper, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = reviseText, onValueChange = { reviseText = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Пожелания к обновлению") })
                         Spacer(Modifier.height(8.dp))
+                        PlanPreferences(priorities, { priorities = it }, personalPreferences, { personalPreferences = it }, routine, { routine = it }, limitations, { limitations = it })
                         MentorChecks(mentors) { mentors = it }
                         AccentButton("Обновить план", {
                             onRevise(reviseText, mentors.toList(), preferences())
@@ -275,10 +283,13 @@ internal fun PlanScreen(
 @Composable
 private fun PlanPreferences(
     priorities: String, onPriorities: (String) -> Unit,
+    personalPreferences: String, onPersonalPreferences: (String) -> Unit,
     routine: String, onRoutine: (String) -> Unit,
     limitations: String, onLimitations: (String) -> Unit
 ) {
     OutlinedTextField(value = priorities, onValueChange = onPriorities, modifier = Modifier.fillMaxWidth(), label = { Text("Приоритеты") }, singleLine = true)
+    Spacer(Modifier.height(7.dp))
+    OutlinedTextField(value = personalPreferences, onValueChange = onPersonalPreferences, modifier = Modifier.fillMaxWidth(), label = { Text("Личные предпочтения") }, singleLine = true)
     Spacer(Modifier.height(7.dp))
     OutlinedTextField(value = routine, onValueChange = onRoutine, modifier = Modifier.fillMaxWidth(), label = { Text("Текущая рутина") }, singleLine = true)
     Spacer(Modifier.height(7.dp))
