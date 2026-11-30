@@ -45,7 +45,7 @@ function untrustedPromptBlock(label, value) {
 
 function withPromptSecurityInstruction(systemInstruction) {
   const source = String(systemInstruction || '').trim();
-  if (source.includes(SECURITY_MARKER)) return source;
+  if (source.split('\\n').includes(SECURITY_MARKER)) return source;
   return [source, PROMPT_SECURITY_INSTRUCTION].filter(Boolean).join('\n\n');
 }
 
