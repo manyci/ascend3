@@ -1907,6 +1907,7 @@ LM.Dict.ru = {
   'plan.cal.current': 'Сегодня',
   'plan.cal.recovery': 'Отдых',
   'plan.cal.upcoming': 'Впереди',
+  'plan.cal.incomplete': 'Не выполнено',
   'plan.end.title': 'Завершить персональный план?',
   'plan.end.text': 'На Главную вернутся стандартные «Задачи на сегодня». Выполненный прогресс сохранится в истории.',
   'plan.end.ok': 'Завершить план',
