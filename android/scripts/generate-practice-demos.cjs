@@ -10,13 +10,10 @@ const registryPath = path.join(root, 'ASCEND/js/demos.js');
 const stylesheetPath = path.join(root, 'ASCEND/css/styles.css');
 const outputDir = path.join(root, 'android/app/src/main/assets/practice_demos');
 
-function escapeRegExp(value) {
-  return value.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&');
-}
-
 function cssForRig(css, rigId) {
   const cleaned = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const rigSelector = new RegExp('\\.rig-' + escapeRegExp(rigId) + '(?=[\\s.#,>+~]|$)');
+  if (!/^[a-z0-9-]+$/.test(rigId)) throw new Error('Unsafe R10 rig id: ' + rigId);
+  const rigSelector = new RegExp('\\.rig-' + rigId + '(?=[\\s.#,>+~]|$)');
   const rules = [];
   const pattern = /([^{}]+)\{([^{}]*)\}/g;
   let match;

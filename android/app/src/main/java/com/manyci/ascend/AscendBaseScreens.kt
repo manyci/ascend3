@@ -527,7 +527,7 @@ private fun PracticeMotionDemo(step: PracticeStep, view: String, phase: Int) {
     val assetPath = remember(rigId, view, visualPhase) {
         "practice_demos/rig_${rigId}_${view}_${visualPhase}.svg"
     }
-    val svg by produceState<SVG?>(initialValue = null, assetPath) {
+    val svg by produceState<SVG?>(null, assetPath) {
         value = withContext(Dispatchers.IO) {
             runCatching { SVG.getFromAsset(context.assets, assetPath) }.getOrNull()
         }
