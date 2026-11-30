@@ -37,6 +37,7 @@ private fun AscendApp() {
     var selectedThreadName by rememberSaveable { mutableStateOf("Barrett") }
     var planGoal by rememberSaveable { mutableStateOf("") }
     var chatSending by rememberSaveable { mutableStateOf(false) }
+    var photoSaving by rememberSaveable { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -66,6 +67,7 @@ private fun AscendApp() {
         route = when (route) {
             "guide" -> "guides"
             "practice" -> "guide"
+            "photos" -> "progress"
             "chatThread" -> "chat"
             "plan" -> if (selectedThreadId.isNotBlank()) "chatThread" else "home"
             "settings" -> "profile"
@@ -80,6 +82,7 @@ private fun AscendApp() {
     val activeTab = when (route) {
         "guide" -> "guides"
         "practice" -> "guides"
+        "photos" -> "progress"
         "chatThread" -> "chat"
         "plan" -> if (selectedThreadId.isNotBlank()) "chat" else "home"
         "settings" -> "profile"
@@ -256,7 +259,45 @@ private fun AscendApp() {
             "progress" -> ProgressScreen(
                 snapshot = snapshot,
                 onOpenPlan = { selectedThreadId = ""; route = "plan" },
-                onOpenPhotos = { notice = "Раздел фотоальбома переносится следующим этапом" }
+                onOpenPhotos = { route = "photos" }
+            )
+            "photos" -> ProgressPhotosScreen(
+                snapshot = snapshot,
+                saving = photoSaving,
+                onBack = { route = "progress" },
+                onAddPhoto = { uri, label, note ->
+                    scope.launch {
+                        photoSaving = true
+                        try {
+                            val id = "p" + System.currentTimeMillis().toString(36) +
+                                java.util.UUID.randomUUID().toString().replace("-", "").take(6)
+                            val names = ProgressPhotoFiles.save(context, uri, id)
+                            AscendStore.addProgressPhoto(
+                                context,
+                                ProgressPhoto(
+                                    id = id,
+                                    timestamp = System.currentTimeMillis(),
+                                    label = label,
+                                    note = note,
+                                    fullName = names.first,
+                                    thumbName = names.second
+                                )
+                            )
+                            notice = "Фото сохранено на устройстве"
+                        } catch (e: Exception) {
+                            notice = e.message ?: "Не удалось сохранить фото"
+                        } finally {
+                            photoSaving = false
+                        }
+                    }
+                },
+                onDeletePhoto = { photo ->
+                    scope.launch {
+                        AscendStore.removeProgressPhoto(context, photo.id)
+                        ProgressPhotoFiles.delete(context, photo)
+                        notice = "Фото удалено"
+                    }
+                }
             )
             "profile" -> ProfileScreen(
                 snapshot = snapshot,

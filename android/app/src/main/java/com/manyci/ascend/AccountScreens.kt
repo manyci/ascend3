@@ -122,7 +122,7 @@ internal fun ProgressScreen(
         item {
             OutlineAction("Открыть 30-дневный план", onOpenPlan, Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
-            OutlineAction("Фото прогресса", onOpenPhotos, Modifier.fillMaxWidth())
+            OutlineAction("Фото прогресса · " + snapshot.photos.size, onOpenPhotos, Modifier.fillMaxWidth())
         }
     }
 }
