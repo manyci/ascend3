@@ -213,6 +213,7 @@ function memoryReserve({ clientKey, ipKey, action, credits, requestId, limits, k
   return {
     ok: true,
     remaining: Math.max(0, limits.userDailyCredits - user.credits),
+    globalRemaining: Math.max(0, limits.globalDailyCredits - memory.global.credits),
     release() {
       if (released) return;
       released = true;
@@ -375,6 +376,7 @@ function createAIBudgetMiddleware(scope) {
     }
 
     res.set('X-ASCEND-AI-Credits-Remaining', String(reservation.remaining));
+    console.info('[ai:budget]', JSON.stringify({ event: 'reserved', scope, action: policy.action, credits: policy.credits, remaining: reservation.remaining, globalRemaining: reservation.globalRemaining }));
     res.locals.aiCreditsRemaining = reservation.remaining;
     let released = false;
     const release = async () => {
