@@ -3013,6 +3013,7 @@ noscript { display: block; padding: 30px; font: 700 20px var(--display); }
 .plan-cal-legend .dot.cur { background: #ff6b1a; }
 .plan-cal-legend .dot.rec { background: var(--surface-2); border: 1px dashed var(--dim); }
 .plan-cal-legend .dot.up { background: var(--surface-2); border: 1px solid var(--line-strong); }
+.plan-cal-legend .dot.missed { background: var(--surface-2); border: 1px dashed var(--dim); opacity: .72; }
 
 .plan-cal-grid {
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px;
