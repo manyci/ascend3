@@ -646,8 +646,13 @@ async function run() {
         isActivePlanRevision: true,
         participatingMentorIds: ['barrett'],
         changeRequest: 'Усилить уход за кожей со следующей недели',
+        preferences: { experienceLevel: 'intermediate', dailyTimeMinutes: 30, personalPreferences: 'Добавить chin-ups и curls' },
       });
       assert.strictEqual(revRes.ok, true);
+      const revisionPrompt = capturedRequests[capturedRequests.length - 1].userPrompt;
+      assert.ok(revisionPrompt.includes('Добавить chin-ups и curls'), 'Revision preferences must reach the model prompt');
+      assert.ok(revisionPrompt.includes('Конкретное действие от barrett'), 'Revision prompt must include existing task descriptions');
+      assert.ok(revisionPrompt.includes('Выполнение основного протокола'), 'Revision prompt must include existing task instructions');
       await LM.PlanViews.handleApproveProposal(revRes.proposal.id);
 
       const updatedActive = LM.PlanStore.getActivePlan();
