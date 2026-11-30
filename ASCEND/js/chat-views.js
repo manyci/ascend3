@@ -659,6 +659,75 @@ window.LM = window.LM || {};
     return out;
   }
 
+  function pruneInactivePlanProposalMessages() {
+    if (!LM.ChatStore || !LM.PlanStore || !LM.ChatStore.getAllThreadIds || !LM.PlanStore.getProposal) return 0;
+
+    const activePlan = LM.PlanStore.getActivePlan ? LM.PlanStore.getActivePlan() : null;
+    const activeCandidates = [];
+    const removals = new Map();
+
+    const queueRemoval = (threadId, msgId) => {
+      if (!removals.has(threadId)) removals.set(threadId, new Set());
+      removals.get(threadId).add(msgId);
+    };
+
+    LM.ChatStore.getAllThreadIds().forEach(threadId => {
+      const thread = LM.ChatStore.getThread(threadId);
+      const messages = thread && Array.isArray(thread.messages) ? thread.messages : [];
+      messages.forEach(msg => {
+        if (!msg || msg.kind !== 'plan_proposal' || !msg.planMeta) return;
+
+        const proposal = LM.PlanStore.getProposal(msg.planMeta.proposalId);
+        if (proposal && proposal.status === 'pending') return;
+
+        const appliedPlanId = proposal && (
+          proposal.appliedPlanId ||
+          proposal.targetPlanId ||
+          (activePlan && proposal.plan && proposal.plan.id === activePlan.id ? activePlan.id : '') ||
+          (activePlan && msg.planMeta.planId === activePlan.id ? activePlan.id : '')
+        );
+        if (proposal && proposal.status === 'approved' && activePlan && activePlan.status === 'active' && appliedPlanId === activePlan.id) {
+          activeCandidates.push({
+            threadId: threadId,
+            msgId: msg.id,
+            sortTs: Number(proposal.approvedAt || proposal.createdAt || msg.ts) || 0
+          });
+          return;
+        }
+
+        // Cancelled, superseded, orphaned, paused, completed and replaced plans
+        // should no longer occupy space in the conversation.
+        queueRemoval(threadId, msg.id);
+      });
+    });
+
+    // Keep only the newest approved card for the currently active plan.
+    // Older approved revisions describe an outdated version of that same plan.
+    if (activeCandidates.length > 1) {
+      activeCandidates.sort((a, b) => b.sortTs - a.sortTs);
+      activeCandidates.slice(1).forEach(item => queueRemoval(item.threadId, item.msgId));
+    }
+
+    if (!removals.size) return 0;
+
+    let removedCount = 0;
+    LM.ChatStore.update(state => {
+      removals.forEach((ids, threadId) => {
+        const thread = state && state.threads && state.threads[threadId];
+        if (!thread || !Array.isArray(thread.messages)) return;
+        const before = thread.messages.length;
+        thread.messages = thread.messages.filter(msg => !msg || !ids.has(msg.id));
+        const retainedIds = new Set(thread.messages.map(msg => msg.id));
+        thread.pinnedIds = Array.isArray(thread.pinnedIds)
+          ? thread.pinnedIds.filter(id => retainedIds.has(id))
+          : [];
+        removedCount += before - thread.messages.length;
+      });
+    });
+
+    return removedCount;
+  }
+
   LM.ChatViews = {
     st: st,
 
@@ -1149,4 +1218,11 @@ window.LM = window.LM || {};
       return true;
     }
   };
+
+  // Keep the conversation focused on pending proposals and the current active plan.
+  // Plan data itself remains untouched and available from the Progress section.
+  if (LM.PlanStore && typeof LM.PlanStore.subscribe === 'function') {
+    pruneInactivePlanProposalMessages();
+    LM.PlanStore.subscribe(pruneInactivePlanProposalMessages);
+  }
 })();
