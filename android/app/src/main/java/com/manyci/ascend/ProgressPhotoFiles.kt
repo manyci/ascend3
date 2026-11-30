@@ -11,6 +11,35 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
+
+internal data class ImportedProgressPhotoFile(
+    val id: String,
+    val timestamp: Long,
+    val label: String,
+    val note: String,
+    val fullExtension: String,
+    val thumbExtension: String,
+    val fullBytes: ByteArray,
+    val thumbBytes: ByteArray
+)
+
+internal class ProgressPhotoFileSwap(
+    private val active: File,
+    private val previous: File,
+    private val hadPrevious: Boolean
+) {
+    fun commit() { previous.deleteRecursively() }
+    fun rollback() {
+        active.deleteRecursively()
+        if (hadPrevious) previous.renameTo(active)
+    }
+}
+
+internal data class ProgressPhotoStage(
+    val swap: ProgressPhotoFileSwap,
+    val photos: List<ProgressPhoto>
+)
+
 internal object ProgressPhotoFiles {
     private const val FOLDER = "progress_photos"
 
@@ -108,6 +137,51 @@ internal object ProgressPhotoFiles {
 
     fun file(context: Context, name: String): File = File(folder(context), name)
 
+    fun readBytes(context: Context, name: String): ByteArray =
+        file(context, name).takeIf { it.isFile }?.readBytes()
+            ?: throw IllegalStateException("Не найден файл фотографии: " + name)
+
+    fun stageImport(context: Context, imported: List<ImportedProgressPhotoFile>): ProgressPhotoStage {
+        val active = File(context.filesDir, FOLDER)
+        val staging = File(context.filesDir, FOLDER + "_staging")
+        val previous = File(context.filesDir, FOLDER + "_previous")
+        staging.deleteRecursively()
+        previous.deleteRecursively()
+        if (!staging.mkdirs() && !staging.isDirectory) throw IllegalStateException("Не удалось создать временную папку фото.")
+        val records = mutableListOf<ProgressPhoto>()
+        val usedNames = mutableSetOf<String>()
+        try {
+            imported.forEach { item ->
+                val safeId = item.id.replace(Regex("[^A-Za-z0-9_-]"), "_").take(80).ifBlank { "photo" }
+                val fullName = safeId + "-full." + item.fullExtension
+                val thumbName = safeId + "-thumb." + item.thumbExtension
+                require(usedNames.add(fullName) && usedNames.add(thumbName)) { "Имена файлов фотографий пересекаются." }
+                File(staging, fullName).writeBytes(item.fullBytes)
+                File(staging, thumbName).writeBytes(item.thumbBytes)
+                records.add(
+                    ProgressPhoto(
+                        id = item.id,
+                        timestamp = item.timestamp,
+                        label = item.label.take(20),
+                        note = item.note.take(200),
+                        fullName = fullName,
+                        thumbName = thumbName
+                    )
+                )
+            }
+            val hadPrevious = active.exists()
+            if (hadPrevious && !active.renameTo(previous)) throw IllegalStateException("Не удалось сохранить прежний фотоархив.")
+            if (!staging.renameTo(active)) {
+                if (hadPrevious) previous.renameTo(active)
+                throw IllegalStateException("Не удалось применить импорт фотоархива.")
+            }
+            return ProgressPhotoStage(ProgressPhotoFileSwap(active, previous, hadPrevious), records)
+        } catch (e: Exception) {
+            staging.deleteRecursively()
+            throw e
+        }
+    }
+
     fun delete(context: Context, photo: ProgressPhoto) {
         delete(context, photo.fullName, photo.thumbName)
     }
@@ -118,6 +192,8 @@ internal object ProgressPhotoFiles {
     }
 
     fun clear(context: Context) {
-        folder(context).listFiles()?.forEach { it.delete() }
+        folder(context).deleteRecursively()
+        File(context.filesDir, FOLDER + "_staging").deleteRecursively()
+        File(context.filesDir, FOLDER + "_previous").deleteRecursively()
     }
 }

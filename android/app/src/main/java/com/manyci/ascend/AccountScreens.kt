@@ -221,6 +221,7 @@ internal fun SettingsScreen(
     onSetLanguage: (String) -> Unit,
     onToggle: (String, Boolean) -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit,
     onErase: () -> Unit
 ) {
     var confirmErase by rememberSaveable { mutableStateOf(false) }
@@ -278,6 +279,8 @@ internal fun SettingsScreen(
                 Text("Экспортируй локальные данные, чтобы сохранить прогресс и историю.", color = Muted, fontSize = 11.sp)
                 Spacer(Modifier.height(8.dp))
                 AccentButton("Экспортировать резервную копию", onExport, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(7.dp))
+                OutlineAction("Импортировать резервную копию", onImport, Modifier.fillMaxWidth())
             }
         }
         item {

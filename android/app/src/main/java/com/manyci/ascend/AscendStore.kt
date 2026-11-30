@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -856,7 +857,8 @@ internal object AscendStore {
         nativePlanJson: String?,
         nativePlanDone: Set<String>,
         nativePlanProposalJson: String?,
-        nativeSharedMemory: Boolean?
+        nativeSharedMemory: Boolean?,
+        nativeClientId: String?
     ) {
         val daily = state.optJSONObject("daily") ?: JSONObject()
         val dailyTasks = daily.optJSONArray("tasks") ?: JSONArray()
@@ -938,7 +940,7 @@ internal object AscendStore {
         val settings = state.optJSONObject("settings") ?: JSONObject()
         val appearance = settings.optJSONObject("appearance") ?: JSONObject()
         val privacy = settings.optJSONObject("privacy") ?: JSONObject()
-        val incomingClientId: String? = context.ascendDataStore.data.map { it[CLIENT_ID] }.firstOrNull()
+        val incomingClientId: String? = context.ascendDataStore.data.first()[CLIENT_ID]
 
         context.ascendDataStore.edit { p ->
             p.clear()
@@ -972,7 +974,8 @@ internal object AscendStore {
             p[BLUR_PHOTOS] = privacy.optBoolean("blurPhotos", true)
             p[CF_FALLBACK] = privacy.optBoolean("cloudflareFallback", false)
             p[SHARED_MEMORY] = nativeSharedMemory ?: true
-            p[CLIENT_ID] = incomingClientId?.takeIf(String::isNotBlank)
+            p[CLIENT_ID] = nativeClientId?.takeIf(String::isNotBlank)
+                ?: incomingClientId?.takeIf(String::isNotBlank)
                 ?: ("asc_" + UUID.randomUUID().toString().replace("-", ""))
         }
     }

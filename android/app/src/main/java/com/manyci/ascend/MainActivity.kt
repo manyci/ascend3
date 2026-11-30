@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,6 +15,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,6 +33,33 @@ private fun AscendApp() {
     val scope = rememberCoroutineScope()
     val catalog = remember { AscendStore.loadCatalog(context) }
     val snapshot by AscendStore.observe(context, catalog).collectAsState(initial = AppSnapshot())
+    val createBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val json = AscendBackup.exportBackup(context, snapshot)
+                withContext(Dispatchers.IO) {
+                    val stream = context.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Не удалось создать файл резервной копии.")
+                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
+                }
+                notice = "Резервная копия сохранена"
+            } catch (e: Exception) { notice = e.message ?: "Не удалось создать резервную копию" }
+        }
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                val raw = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: throw IllegalStateException("Не удалось открыть файл резервной копии.")
+                }
+                AscendBackup.importBackup(context, raw)
+                AscendStore.ensureToday(context, catalog)
+                route = "home"
+                notice = "Резервная копия восстановлена"
+            } catch (e: Exception) { notice = e.message ?: "Не удалось восстановить резервную копию" }
+        }
+    }
     var route by rememberSaveable { mutableStateOf("home") }
     var selectedGuideId by rememberSaveable { mutableStateOf("") }
     var practiceGuideId by rememberSaveable { mutableStateOf("") }
@@ -317,13 +348,10 @@ private fun AscendApp() {
                 onSetLanguage = { value -> scope.launch { AscendStore.updateSetting(context, "language", value) } },
                 onToggle = { key, value -> scope.launch { AscendStore.updateToggle(context, key, value) } },
                 onExport = {
-                    val json = AscendStore.buildBackup(snapshot)
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "application/json"
-                        putExtra(android.content.Intent.EXTRA_SUBJECT, "ASCEND backup")
-                        putExtra(android.content.Intent.EXTRA_TEXT, json)
-                    }
-                    context.startActivity(android.content.Intent.createChooser(send, "Экспортировать резервную копию"))
+                    createBackupLauncher.launch("ascend-backup-" + AscendStore.todayKey() + ".json")
+                },
+                onImport = {
+                    importBackupLauncher.launch(arrayOf("application/json", "text/plain"))
                 },
                 onErase = {
                     scope.launch {
