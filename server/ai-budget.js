@@ -171,7 +171,7 @@ function denialForCode(code, lang) {
   return denial(hard ? 429 : (code === 'AI_QUOTA_STORE_UNAVAILABLE' ? 503 : 429), code, messages[code] || messages.AI_QUOTA_STORE_UNAVAILABLE, retryAfterSec);
 }
 
-function memoryReserve({ clientKey, ipKey, action, credits, requestId, limits, keys }) {
+function memoryReserve({ clientKey, ipKey, action, credits, requestId, limits, keys, lang }) {
   const now = keys.nowMs;
   const minute = keys.minute;
   let user = memory.users.get(clientKey);
@@ -195,7 +195,7 @@ function memoryReserve({ clientKey, ipKey, action, credits, requestId, limits, k
   else if (policy.dailyLimit > 0 && actionCount + 1 > policy.dailyLimit) code = 'ACTION_DAILY_LIMIT';
   else if (policy.photo && photoCount + 1 > limits.dailyPhotoRequests) code = 'PHOTO_DAILY_LIMIT';
   else if (inflight.size >= limits.maxConcurrent) code = 'CONCURRENT_LIMIT';
-  if (code) return { ok: false, error: denialForCode(code, 'ru') };
+  if (code) return { ok: false, error: denialForCode(code, lang) };
 
   user.credits += credits;
   user.minuteCredits += credits;
@@ -260,6 +260,7 @@ async function reserveAICredits({ req, clientId, action, credits, requestId, lan
       requestId: nonce,
       limits,
       keys,
+      lang,
     });
   }
 
