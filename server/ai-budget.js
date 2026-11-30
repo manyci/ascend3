@@ -182,7 +182,7 @@ function memoryReserve({ clientKey, ipKey, action, credits, requestId, limits, k
   if (ip.minute !== minute) { ip.minute = minute; ip.minuteCredits = 0; }
   if (memory.global.day !== keys.day) memory.global = { day: keys.day, credits: 0 };
   const policy = actionPolicy(action);
-  const actionCount = Number(user.actions[action] || 0);
+  const actionCount = Number(user.actions[policy.baseAction] || 0);
   const photoCount = Number(user.photos || 0);
   const inflight = memory.inFlight.get(clientKey) || new Set();
 
@@ -199,7 +199,7 @@ function memoryReserve({ clientKey, ipKey, action, credits, requestId, limits, k
 
   user.credits += credits;
   user.minuteCredits += credits;
-  if (policy.dailyLimit > 0) user.actions[action] = actionCount + 1;
+  if (policy.dailyLimit > 0) user.actions[policy.baseAction] = actionCount + 1;
   if (policy.photo) user.photos = photoCount + 1;
   ip.credits += credits;
   ip.minuteCredits += credits;
