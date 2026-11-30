@@ -556,7 +556,7 @@ function buildBarrettSystemInstruction(lang, profile, mode, extra = {}) {
   }
 
   if (extra.memorySummary) {
-    parts.push(`Long-term user memory summary (background reference):\\n${untrustedPromptBlock('USER_MEMORY_SUMMARY', extra.memorySummary)}`);
+    parts.push(`Long-term user memory summary (background reference):\n${untrustedPromptBlock('USER_MEMORY_SUMMARY', extra.memorySummary)}`);
   }
   if (Array.isArray(extra.activePlans) && extra.activePlans.length) {
     parts.push(
