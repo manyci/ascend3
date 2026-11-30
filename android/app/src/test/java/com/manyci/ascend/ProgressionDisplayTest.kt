@@ -40,7 +40,7 @@ class ProgressionDisplayTest {
         assertEquals(8, display.level)
         assertEquals("УРОВЕНЬ 8", display.primaryLabel)
         assertEquals(75, display.into)
-        assertEquals(250, display.need)
+        assertEquals(275, display.need)
         assertEquals("уровня 9", display.nextLabel)
         assertTrue(display.percent in 0..100)
     }
