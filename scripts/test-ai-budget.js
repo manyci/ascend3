@@ -143,6 +143,14 @@ async function run() {
     }, 'plan');
     assert.strictEqual(photoPlanPolicy.credits, 13);
 
+    const oversizedPhotoPlanPolicy = getRequestPolicy({
+      method: 'POST',
+      path: '/generate',
+      body: { clientId: 'client_123', goalDescription: 'Build a practical routine', images: [{ dataBase64: '1' }, { dataBase64: '2' }, { dataBase64: '3' }, { dataBase64: '4' }], explicitConsent: true },
+      get: () => 'client_123',
+    }, 'plan');
+    assert.strictEqual(oversizedPhotoPlanPolicy, null, 'invalid plans with more than three photos must not reserve AI credits');
+
     _resetMemoryForTests();
     const req = makeRequest('client_123');
     const full = await reserveAICredits({ req, clientId: 'client_123', action: 'chat', credits: 100, lang: 'en', forceMemory: true });
