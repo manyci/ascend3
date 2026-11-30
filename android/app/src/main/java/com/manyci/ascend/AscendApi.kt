@@ -233,6 +233,16 @@ internal object AscendApi {
                 .put("focus", focus)
                 .put("cultureMode", "standard")
                 .put("allowCloudflareFallback", allowCloudflareFallback)
+            mentors.forEach { mentor ->
+                when (mentor) {
+                    "barrett" -> body.put("barrettSettings", JSONObject()
+                        .put("directness", 75).put("humor", 55).put("detail", 65).put("strictness", 70))
+                    "chico" -> body.put("chicoSettings", JSONObject()
+                        .put("sociability", 80).put("humor", 75).put("creativity", 80).put("detail", 60))
+                    "sean" -> body.put("seanSettings", JSONObject()
+                        .put("poise", 80).put("humor", 60).put("styleFocus", 85).put("detail", 65))
+                }
+            }
             if (threadId.startsWith("grp_")) {
                 body.put("allowedTargets", JSONArray(mentors))
                 body.put("groupName", groupName.take(48))
