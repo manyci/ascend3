@@ -1144,6 +1144,7 @@ LM.Dict.en = {
   'plan.cal.current': 'Current',
   'plan.cal.recovery': 'Recovery',
   'plan.cal.upcoming': 'Upcoming',
+  'plan.cal.incomplete': 'Not completed',
   'plan.end.title': 'End personalized plan?',
   'plan.end.text': 'Your Home Dashboard will switch back to standard Today’s Tasks. Past completions stay in history.',
   'plan.end.ok': 'End Plan',
