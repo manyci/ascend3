@@ -222,7 +222,7 @@ function memoryReserve({ clientKey, ipKey, action, credits, requestId, limits, k
   };
 }
 
-async function reserveAICredits({ req, clientId, action, credits, requestId, lang } = {}) {
+async function reserveAICredits({ req, clientId, action, credits, requestId, lang, forceMemory = false } = {}) {
   const limits = readLimits();
   const client = String(clientId || '').trim();
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(client)) {
@@ -242,10 +242,10 @@ async function reserveAICredits({ req, clientId, action, credits, requestId, lan
     ipKey: ipHash,
   };
   const policy = actionPolicy(String(action || 'chat'));
-  const redis = redisConfig();
+  const redis = forceMemory ? null : redisConfig();
 
   if (!redis) {
-    if (process.env.VERCEL_ENV === 'production') {
+    if (process.env.VERCEL_ENV === 'production' && !forceMemory) {
       return { ok: false, error: denialForCode('AI_QUOTA_STORE_UNAVAILABLE', lang) };
     }
     if (!memory.warnedFallback && process.env.VERCEL_ENV === 'preview') {
@@ -317,6 +317,7 @@ function getRequestPolicy(req, scope) {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const path = String(req.path || '').replace(/\/+$/, '') || '/';
   const hasPhoto = Boolean(body.image || (Array.isArray(body.images) && body.images.length));
+  if (hasPhoto && body.explicitConsent !== true) return null;
   const isValidClient = /^[A-Za-z0-9_-]{6,64}$/.test(String(req.get('x-ascend-client') || body.clientId || ''));
   if (!isValidClient) return null;
 
