@@ -228,7 +228,7 @@ async function reserveAICredits({ req, clientId, action, credits, requestId, lan
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(client)) {
     return { ok: false, error: denial(400, 'INVALID_CLIENT_ID', 'Valid clientId is required.') };
   }
-  const parsedCredits = Math.max(1, Math.min(20, Math.floor(Number(credits) || 1)));
+  const parsedCredits = Math.max(1, Math.min(100, Math.floor(Number(credits) || 1)));
   const ids = utcKeys();
   const clientHash = digest(client);
   const ipHash = digest(getClientIp(req));
