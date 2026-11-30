@@ -388,7 +388,7 @@ function buildSystemInstruction({
     '',
     'PLAN ARCHITECTURE & NATURAL VARIABILITY RULES:',
     '1. Generate a complete, progressive 30-day plan ("days" array MUST contain EXACTLY 30 objects numbered dayNumber 1 through 30).',
-    '2. DYNAMIC DAILY STRUCTURE: Do NOT use a rigid fixed number of tasks per day (NEVER force 4 tasks every day). Vary daily task counts organically (e.g., 2 to 6 tasks on active days based on complexity, phase progression, and user time budget).',
+    '2. DYNAMIC DAILY STRUCTURE: Do NOT default to one task per active day. Normally create 2–4 meaningful tasks on active days; use 1 only when the time budget, recovery needs, or task complexity clearly justify it. Use 3–5 tasks when the user has sufficient time and explicitly asks for more. Keep the combined duration within the stated daily time budget (allow a small 10% margin only when necessary). Never add filler tasks merely to inflate the count.',
     '3. RECOVERY & CONSOLIDATION DAYS: Include 3 to 5 purposeful lower-intensity or recovery days across the 30 days (set "isRecovery": true with 0 or 1 gentle restorative task such as hydration/sleep/reflection/light mobility).',
     '4. MENTOR ISOLATION: Every single task MUST have "mentorId" equal to one of the participatingMentorIds (' + participatingMentorIds.join(', ') + '). NEVER invent a task belonging to a non-participating mentor.',
     '5. ACTIONABLE QUALITY: Every task must include concrete, non-generic "description" and step-by-step "instructions", realistic "estimatedDurationMinutes" (3–45), and valid "category" from [' + Array.from(VALID_CATEGORIES).join(', ') + '].',
@@ -458,6 +458,7 @@ function buildRevisionPrompt({
   isActivePlanRevision,
   currentDay,
   addMentors,
+  preferences,
   lang,
 }) {
   const compactDays = (Array.isArray(basePlan?.days) ? basePlan.days : []).map((d) => ({
@@ -467,15 +468,20 @@ function buildRevisionPrompt({
     tasks: (Array.isArray(d.tasks) ? d.tasks : []).map((t) => ({
       id: t.id,
       mentorId: t.mentorId,
-      title: cleanStr(t.title || '', 100),
+      title: cleanStr(t.title || '', 160),
+      description: cleanStr(t.description || '', 500),
+      instructions: Array.isArray(t.instructions) ? t.instructions.map((step) => cleanStr(step, 240)).slice(0, 8) : cleanStr(t.instructions || '', 800),
       category: t.category,
       estimatedDurationMinutes: t.estimatedDurationMinutes,
+      linkedExerciseId: t.linkedExerciseId || '',
       completionStatus: t.completionStatus || 'pending',
     })),
   }));
 
   return [
-    `USER REVISION REQUEST:\n${changeRequest}`,
+    'USER REVISION REQUEST (HIGHEST PRIORITY):\\n' + changeRequest,
+    'REVISION CONTRACT: Treat every concrete requested addition, removal, substitution, frequency, and constraint as a requirement. Make the requested changes in the actual day/task objects, not only in revisionSummary. Do not claim an exercise or change was added unless it appears in the returned schedule. Preserve unrelated tasks and progression.',
+    preferences ? 'USER CONSTRAINTS FOR THIS REVISION:\\n' + JSON.stringify(preferences) : '',
     `PARTICIPATING MENTORS ALLOWED TO EDIT IN THIS CHAT: ${participatingMentorIds.join(', ')}`,
     isActivePlanRevision ? `CURRENT PLAN DAY: ${currentDay} / 30` : 'STATUS: Draft proposal revision (not yet active)',
     addMentors && addMentors.length ? `NEWLY ADDED MENTOR(S) TO INTEGRATE: ${addMentors.join(', ')}` : '',
@@ -1062,6 +1068,7 @@ function createPersonalPlanRouter(options = {}) {
     const isActivePlanRevision = Boolean(body.isActivePlanRevision);
     const currentDay = Math.max(1, Math.min(30, Number(body.currentDay) || 1));
     const cultureMode = sanitizeCultureMode ? sanitizeCultureMode(body.cultureMode) : 'standard';
+    const revisionPreferences = sanitizePreferences(body.preferences);
 
     inFlightClients.add(clientId);
     lastClientReqAt.set(clientId, Date.now());
@@ -1084,6 +1091,7 @@ function createPersonalPlanRouter(options = {}) {
         isActivePlanRevision,
         currentDay,
         addMentors,
+        preferences: revisionPreferences,
         lang,
       });
 
