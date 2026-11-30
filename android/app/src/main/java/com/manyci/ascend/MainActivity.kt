@@ -38,6 +38,7 @@ private fun AscendApp() {
     var planGoal by rememberSaveable { mutableStateOf("") }
     var chatSending by rememberSaveable { mutableStateOf(false) }
     var photoSaving by rememberSaveable { mutableStateOf(false) }
+    var photoSaveError by rememberSaveable { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -264,14 +265,17 @@ private fun AscendApp() {
             "photos" -> ProgressPhotosScreen(
                 snapshot = snapshot,
                 saving = photoSaving,
+                saveError = photoSaveError,
                 onBack = { route = "progress" },
                 onAddPhoto = { uri, label, note ->
                     scope.launch {
                         photoSaving = true
+                        photoSaveError = null
+                        var names: Pair<String, String>? = null
                         try {
                             val id = "p" + System.currentTimeMillis().toString(36) +
                                 java.util.UUID.randomUUID().toString().replace("-", "").take(6)
-                            val names = ProgressPhotoFiles.save(context, uri, id)
+                            names = ProgressPhotoFiles.save(context, uri, id)
                             AscendStore.addProgressPhoto(
                                 context,
                                 ProgressPhoto(
@@ -285,7 +289,9 @@ private fun AscendApp() {
                             )
                             notice = "Фото сохранено на устройстве"
                         } catch (e: Exception) {
-                            notice = e.message ?: "Не удалось сохранить фото"
+                            names?.let { ProgressPhotoFiles.delete(context, it.first, it.second) }
+                            photoSaveError = e.message ?: "Не удалось сохранить фото"
+                            notice = photoSaveError
                         } finally {
                             photoSaving = false
                         }

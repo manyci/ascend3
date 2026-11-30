@@ -38,12 +38,21 @@ import kotlin.math.abs
 internal fun ProgressPhotosScreen(
     snapshot: AppSnapshot,
     saving: Boolean,
+    saveError: String?,
     onBack: () -> Unit,
     onAddPhoto: (Uri, String, String) -> Unit,
     onDeletePhoto: (ProgressPhoto) -> Unit
 ) {
     val context = LocalContext.current
     var addOpen by rememberSaveable { mutableStateOf(false) }
+    var waitingForSave by rememberSaveable { mutableStateOf(false) }
+    var photoCountWhenSaving by rememberSaveable { mutableIntStateOf(snapshot.photos.size) }
+    LaunchedEffect(snapshot.photos.size, waitingForSave) {
+        if (waitingForSave && snapshot.photos.size > photoCountWhenSaving) {
+            waitingForSave = false
+            addOpen = false
+        }
+    }
     var detailPhoto by remember { mutableStateOf<ProgressPhoto?>(null) }
     var confirmDelete by remember { mutableStateOf<ProgressPhoto?>(null) }
     var beforeId by rememberSaveable { mutableStateOf("") }
@@ -66,9 +75,11 @@ internal fun ProgressPhotosScreen(
     if (addOpen) {
         AddProgressPhotoDialog(
             saving = saving,
-            onDismiss = { if (!saving) addOpen = false },
+            saveError = saveError,
+            onDismiss = { if (!saving) { addOpen = false; waitingForSave = false } },
             onSave = { uri, label, note ->
-                addOpen = false
+                photoCountWhenSaving = snapshot.photos.size
+                waitingForSave = true
                 onAddPhoto(uri, label, note)
             }
         )
@@ -196,7 +207,7 @@ internal fun ProgressPhotosScreen(
                     SectionLabel("ТВОИ ФОТОГРАФИИ")
                     Text("Только на этом устройстве", color = Muted, fontSize = 10.sp)
                 }
-                TextButton(onClick = { addOpen = true }, enabled = !saving) {
+                TextButton(onClick = { photoCountWhenSaving = snapshot.photos.size; addOpen = true }, enabled = !saving) {
                     Icon(Icons.Filled.Add, null, tint = Orange)
                     Text("Добавить", color = Orange)
                 }
@@ -207,7 +218,7 @@ internal fun ProgressPhotosScreen(
                 Panel {
                     Text("Фотоархив пока пуст", color = Paper, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text("Добавь снимки с меткой «До», «Прогресс» или «После». Они останутся в памяти приложения.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                    AccentButton("Добавить фото", { addOpen = true }, Modifier.fillMaxWidth(), !saving)
+                    AccentButton("Добавить фото", { photoCountWhenSaving = snapshot.photos.size; addOpen = true }, Modifier.fillMaxWidth(), !saving)
                 }
             }
         } else {
@@ -313,6 +324,7 @@ private fun PhotoChoiceButton(
 @Composable
 private fun AddProgressPhotoDialog(
     saving: Boolean,
+    saveError: String?,
     onDismiss: () -> Unit,
     onSave: (Uri, String, String) -> Unit
 ) {
@@ -360,6 +372,9 @@ private fun AddProgressPhotoDialog(
                     supportingText = { Text(note.length.toString() + " / 80") }
                 )
                 Text("Фото сохраняется на устройстве и не отправляется AI.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                if (!saveError.isNullOrBlank()) {
+                    Text(saveError, color = Color(0xFFF87171), fontSize = 10.sp, lineHeight = 14.sp)
+                }
             }
         },
         confirmButton = {
