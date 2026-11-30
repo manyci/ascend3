@@ -1,0 +1,301 @@
+package com.manyci.ascend
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import java.io.ByteArrayOutputStream
+
+@Composable
+internal fun ChatListScreen(
+    snapshot: AppSnapshot,
+    onOpenThread: (String, List<String>, String) -> Unit,
+    onCreateGroup: (String, List<String>) -> Unit
+) {
+    var showCreate by rememberSaveable { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        item {
+            ScreenTitle("AI-наставники", "Персональные диалоги и совместные режимы", trailing = {
+                IconButton(onClick = { showCreate = true }) { Icon(Icons.Filled.Add, null, tint = Orange) }
+            })
+            Spacer(Modifier.height(8.dp))
+            Panel {
+                Text("Твои разговоры хранятся локально на устройстве.", color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Сообщения для ответа отправляются на сервер ASCEND и выбранному AI-провайдеру. Фото отправляются только после твоего отдельного согласия.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+        }
+        item { SectionLabel("ЛИЧНЫЕ НАСТАВНИКИ") }
+        item {
+            ChatMentorCard("Barrett", "Стратегия, цели и дисциплина", SITE_ASSET + "/avatars/barrett-portrait.png", Orange) {
+                onOpenThread("barrett", listOf("barrett"), "Barrett")
+            }
+        }
+        item {
+            ChatMentorCard("Chico", "Энергия, привычки и практичные решения", SITE_ASSET + "/avatars/chico-portrait.png", Blue) {
+                onOpenThread("chico", listOf("chico"), "Chico")
+            }
+        }
+        item {
+            ChatMentorCard("Sean", "Стиль, подача и уверенность", SITE_ASSET + "/avatars/sean-portrait.jpg", Purple) {
+                onOpenThread("sean", listOf("sean"), "Sean")
+            }
+        }
+        item { SectionLabel("ГРУППОВЫЕ РЕЖИМЫ") }
+        item {
+            ChatMentorCard("Duo", "Barrett + Chico · два взгляда на задачу", SITE_ASSET + "/avatars/duo.jpg", Orange) {
+                onOpenThread("duo", listOf("barrett", "chico"), "Duo")
+            }
+        }
+        item {
+            ChatMentorCard("Trio", "Barrett + Chico + Sean · общий разбор", SITE_ASSET + "/avatars/trio.jpg", Purple) {
+                onOpenThread("trio", listOf("barrett", "chico", "sean"), "Trio")
+            }
+        }
+        item {
+            SectionLabel("ИСТОРИЯ ДИАЛОГОВ")
+            val known = listOf("barrett" to "Barrett", "chico" to "Chico", "sean" to "Sean", "duo" to "Duo", "trio" to "Trio")
+            val recent = known.filter { (id, _) -> AscendStore.readChatMessages(snapshot.chatJson, id).isNotEmpty() }
+            if (recent.isEmpty()) {
+                Text("Пока нет сохранённых сообщений.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+            } else recent.forEach { (id, name) ->
+                val count = AscendStore.readChatMessages(snapshot.chatJson, id).size
+                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        val mentors = when (id) {
+                            "duo" -> listOf("barrett", "chico")
+                            "trio" -> listOf("barrett", "chico", "sean")
+                            else -> listOf(id)
+                        }
+                        onOpenThread(id, mentors, name)
+                    }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.ChatBubble, null, tint = Orange, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(name, color = Paper, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(count.toString() + " сообщений", color = Muted, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+    if (showCreate) CreateGroupDialog(
+        onDismiss = { showCreate = false },
+        onCreate = { name, mentors ->
+            showCreate = false
+            onCreateGroup(name, mentors)
+        }
+    )
+}
+
+@Composable
+private fun ChatMentorCard(name: String, subtitle: String, image: String, accent: Color, onClick: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(17.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, Line)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(model = image, contentDescription = name, modifier = Modifier.size(58.dp).clip(RoundedCornerShape(13.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(name, color = accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            }
+            Icon(Icons.Filled.ChevronRight, null, tint = Muted)
+        }
+    }
+}
+
+@Composable
+private fun CreateGroupDialog(onDismiss: () -> Unit, onCreate: (String, List<String>) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("Моя группа") }
+    var selected by rememberSaveable { mutableStateOf(setOf("barrett", "chico")) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новая группа наставников") },
+        text = {
+            Column {
+                OutlinedTextField(value = name, onValueChange = { name = it.take(48) }, label = { Text("Название группы") }, singleLine = true)
+                Spacer(Modifier.height(10.dp))
+                listOf("barrett" to "Barrett", "chico" to "Chico", "sean" to "Sean").forEach { (id, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = id in selected, onCheckedChange = { selected = if (it) selected + id else selected - id })
+                        Text(label, color = when (id) { "chico" -> Blue; "sean" -> Purple; else -> Orange })
+                    }
+                }
+                Text("Выбери двух или трёх наставников.", color = Muted, fontSize = 11.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (selected.size >= 2 && name.isNotBlank()) onCreate(name.trim(), listOf("barrett", "chico", "sean").filter { it in selected }) },
+                enabled = selected.size in 2..3 && name.isNotBlank()
+            ) { Text("Создать") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
+}
+
+@Composable
+internal fun ChatThreadScreen(
+    snapshot: AppSnapshot,
+    threadId: String,
+    title: String,
+    mentors: List<String>,
+    onBack: () -> Unit,
+    onOpenPlan: () -> Unit,
+    onSend: (String, ImagePayload?) -> Unit,
+    sending: Boolean = false
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var input by rememberSaveable(threadId) { mutableStateOf("") }
+    var selectedImage by rememberSaveable(threadId) { mutableStateOf<Uri?>(null) }
+    var consent by rememberSaveable(threadId) { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        selectedImage = uri
+        consent = false
+    }
+    val messages = remember(snapshot.chatJson, threadId) { AscendStore.readChatMessages(snapshot.chatJson, threadId) }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Paper) }
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(mentors.joinToString(" · ") { it.replaceFirstChar(Char::uppercase) }, color = Muted, fontSize = 10.sp)
+            }
+            TextButton(onClick = onOpenPlan) {
+                Icon(Icons.Filled.FitnessCenter, null, tint = Orange, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("План", color = Orange, fontSize = 11.sp)
+            }
+        }
+        Divider(color = Line)
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            if (messages.isEmpty()) {
+                item {
+                    Panel {
+                        Text("Привет. Я " + title + ".", color = Orange, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Расскажи о своей цели, и мы разберём её вместе.", color = Paper, fontSize = 13.sp, lineHeight = 19.sp)
+                    }
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("Помоги мне составить план", "Разбери мои привычки", "С чего лучше начать?").forEach { prompt ->
+                            OutlineAction(prompt, { input = prompt }, Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+            items(messages, key = { it.id }) { message ->
+                val user = message.role == "user"
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (user) Arrangement.End else Arrangement.Start) {
+                    Column(
+                        Modifier.fillMaxWidth(0.88f).clip(RoundedCornerShape(16.dp))
+                            .background(if (user) Color(0xFF2A1A12) else MaterialTheme.colorScheme.surface)
+                            .padding(13.dp)
+                    ) {
+                        if (!user) {
+                            Text(message.sender.replaceFirstChar(Char::uppercase), color = when (message.sender) {
+                                "chico" -> Blue
+                                "sean" -> Purple
+                                else -> Orange
+                            }, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Text(message.text.ifBlank { "Фото прикреплено" }, color = Paper, fontSize = 13.sp, lineHeight = 19.sp)
+                        if (message.status == "error") Text("Не удалось отправить. Проверь подключение и повтори.", color = Color(0xFFF87171), fontSize = 10.sp)
+                    }
+                }
+            }
+            if (sending) item {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(17.dp), color = Orange, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(9.dp))
+                    Text("Наставники готовят ответ…", color = Muted, fontSize = 11.sp)
+                }
+            }
+        }
+        if (selectedImage != null) {
+            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Image, null, tint = Orange)
+                Text("Фотография выбрана", color = Paper, fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                IconButton(onClick = { selectedImage = null; consent = false }) { Icon(Icons.Filled.Close, null, tint = Muted) }
+            }
+            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = consent, onCheckedChange = { consent = it })
+                Text("Согласен отправить фото AI-провайдеру для анализа", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(9.dp), verticalAlignment = Alignment.Bottom) {
+            IconButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !sending) {
+                Icon(Icons.Filled.CameraAlt, null, tint = Muted)
+            }
+            OutlinedTextField(
+                value = input, onValueChange = { input = it.take(1500) },
+                modifier = Modifier.weight(1f), placeholder = { Text("Сообщение…") },
+                maxLines = 4, shape = RoundedCornerShape(16.dp)
+            )
+            IconButton(
+                onClick = {
+                    val uri = selectedImage
+                    if (uri != null && !consent) return@IconButton
+                    val payload = if (uri != null) encodeChatImage(context, uri) else null
+                    onSend(input, payload)
+                    input = ""
+                    selectedImage = null
+                    consent = false
+                },
+                enabled = !sending && (input.isNotBlank() || selectedImage != null)
+            ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = Orange) }
+        }
+    }
+}
+
+private fun encodeChatImage(context: Context, uri: Uri): ImagePayload? {
+    return try {
+        val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return null
+        val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height))
+        val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true) else bitmap
+        val output = ByteArrayOutputStream()
+        resized.compress(Bitmap.CompressFormat.JPEG, 84, output)
+        if (resized !== bitmap) resized.recycle()
+        if (!bitmap.isRecycled) bitmap.recycle()
+        val bytes = output.toByteArray()
+        if (bytes.size > 5 * 1024 * 1024) return null
+        ImagePayload("image/jpeg", Base64.encodeToString(bytes, Base64.NO_WRAP), bytes.size)
+    } catch (_: Exception) {
+        null
+    }
+}
