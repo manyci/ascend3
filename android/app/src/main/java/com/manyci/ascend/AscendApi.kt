@@ -1,0 +1,263 @@
+package com.manyci.ascend
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+
+internal data class ImagePayload(
+    val mimeType: String,
+    val dataBase64: String,
+    val sizeBytes: Int,
+    val name: String = "image.jpg"
+)
+
+internal object AscendApi {
+    private const val BASE_URL = "https://ascend3-five.vercel.app"
+    private const val CONNECT_TIMEOUT = 15_000
+    private const val READ_TIMEOUT = 75_000
+
+    suspend fun sendChat(
+        context: Context,
+        clientId: String,
+        language: String,
+        nickname: String,
+        threadId: String,
+        mentors: List<String>,
+        history: List<ChatMessage>,
+        text: String,
+        image: ImagePayload? = null,
+        allowCloudflareFallback: Boolean = false,
+        sharedMemory: Boolean = true,
+        groupName: String? = null
+    ): Result<List<ChatMessage>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanText = text.trim().take(1500)
+            require(cleanText.isNotEmpty() || image != null) { "Напиши сообщение или прикрепи фотографию." }
+            require(mentors.isNotEmpty() && mentors.all { it in setOf("barrett", "chico", "sean") }) {
+                "Выбери действующих AI-наставников."
+            }
+            val localId = "msg_" + UUID.randomUUID().toString().replace("-", "")
+            val outgoing = ChatMessage(localId, "user", cleanText, "user", System.currentTimeMillis(), "sending")
+            val pending = history + outgoing
+            AscendStore.saveChatMessages(context, threadId, pending)
+
+            val request = JSONObject()
+                .put("clientId", clientId)
+                .put("lang", language)
+                .put("message", cleanText)
+                .put("profile", JSONObject().put("nickname", nickname.take(32)))
+                .put("messages", historyForApi(history, threadId))
+                .put("activePlans", JSONArray())
+                .put("cultureMode", "standard")
+
+            if (mentors.size == 1) {
+                val mentor = mentors.first()
+                request.put("memorySummary", "")
+                request.put("updateSummary", sharedMemory)
+                when (mentor) {
+                    "barrett" -> request.put("barrettSettings", JSONObject()
+                        .put("directness", 75).put("humor", 55).put("detail", 65).put("strictness", 70))
+                    "chico" -> request.put("chicoSettings", JSONObject()
+                        .put("sociability", 80).put("humor", 75).put("creativity", 80).put("detail", 60))
+                    "sean" -> request.put("seanSettings", JSONObject()
+                        .put("poise", 80).put("humor", 60).put("styleFocus", 85).put("detail", 65))
+                }
+            } else {
+                request.put("routingMode", "auto")
+                if (threadId.startsWith("grp_")) {
+                    val targets = JSONArray()
+                    mentors.forEach { targets.put(it) }
+                    request.put("allowedTargets", targets)
+                    if (!groupName.isNullOrBlank()) request.put("groupName", groupName.take(48))
+                }
+            }
+
+            if (image != null) {
+                request.put("image", JSONObject()
+                    .put("mimeType", image.mimeType)
+                    .put("dataBase64", image.dataBase64))
+                request.put("explicitConsent", true)
+            } else {
+                request.put("allowCloudflareFallback", allowCloudflareFallback)
+            }
+
+            val endpoint = when {
+                mentors.size == 1 -> "/api/" + mentors.first() + "/chat"
+                mentors.size == 2 -> "/api/duo/chat"
+                else -> "/api/trio/chat"
+            }
+            val json = post(endpoint, clientId, request)
+            val data = json.optJSONObject("data") ?: JSONObject()
+            val replies = if (mentors.size == 1) {
+                val reply = data.optString("reply")
+                require(reply.isNotBlank()) { "Сервер не вернул ответ наставника." }
+                listOf(ChatMessage(
+                    "msg_" + UUID.randomUUID().toString().take(12),
+                    "assistant", reply, mentors.first(), System.currentTimeMillis()
+                ))
+            } else {
+                parseGroupReplies(data.opt("results"), mentors)
+            }
+            require(replies.isNotEmpty()) { "Сервер не вернул ответы наставников." }
+            val finalMessages = pending.map { if (it.id == localId) it.copy(status = "sent") else it } + replies
+            AscendStore.saveChatMessages(context, threadId, finalMessages)
+            replies
+        }
+    }
+
+    private fun historyForApi(history: List<ChatMessage>, threadId: String): JSONArray {
+        val group = threadId == "duo" || threadId == "trio" || threadId.startsWith("grp_")
+        val max = if (group) 16 else 12
+        val out = JSONArray()
+        history.filter { it.status == "sent" && (it.role == "user" || it.role == "assistant") }
+            .takeLast(max)
+            .forEach { message ->
+                val item = JSONObject()
+                    .put("role", message.role)
+                    .put("text", message.text.take(1000))
+                if (group && message.role == "assistant" && message.sender in setOf("barrett", "chico", "sean")) {
+                    item.put("sender", message.sender)
+                }
+                out.put(item)
+            }
+        return out
+    }
+
+    private fun parseGroupReplies(raw: Any?, mentors: List<String>): List<ChatMessage> {
+        val output = mutableListOf<ChatMessage>()
+        val rows = when (raw) {
+            is JSONArray -> (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }
+            is JSONObject -> {
+                val arr = raw.optJSONArray("replies") ?: raw.optJSONArray("items")
+                if (arr != null) (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                else mentors.mapNotNull { mentor -> raw.optJSONObject(mentor)?.put("mentorId", mentor) }
+            }
+            else -> emptyList()
+        }
+        rows.forEach { row ->
+            val sender = row.optString("mentorId", row.optString("sender", row.optString("mentor")))
+            val reply = row.optString("reply", row.optString("text"))
+            if (reply.isNotBlank()) {
+                output.add(ChatMessage(
+                    "msg_" + UUID.randomUUID().toString().take(12),
+                    "assistant", reply, sender.ifBlank { mentors.first() }, System.currentTimeMillis()
+                ))
+            }
+        }
+        return output
+    }
+
+    suspend fun generatePlan(
+        clientId: String,
+        language: String,
+        goal: String,
+        mentors: List<String>,
+        preferences: JSONObject = JSONObject(),
+        conversation: List<ChatMessage> = emptyList(),
+        mode: String = "new"
+    ): Result<JSONObject> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(goal.trim().length >= 3) { "Опиши цель подробнее." }
+            require(mentors.isNotEmpty()) { "Выбери хотя бы одного наставника." }
+            val history = JSONArray()
+            conversation.filter { it.status == "sent" }.takeLast(16).forEach {
+                history.put(JSONObject().put("role", it.role).put("text", it.text.take(1000)))
+            }
+            val mentorArray = JSONArray()
+            mentors.forEach { mentorArray.put(mentor) }
+            val body = JSONObject()
+                .put("clientId", clientId)
+                .put("lang", language)
+                .put("cultureMode", "standard")
+                .put("participatingMentorIds", mentorArray)
+                .put("goalDescription", goal.trim().take(2500))
+                .put("preferences", preferences)
+                .put("images", JSONArray())
+                .put("conversationContext", history)
+                .put("mode", if (mode == "replace") "replace" else "new")
+                .put("allowCloudflareFallback", false)
+            val response = post("/api/plan/generate", clientId, body)
+            val plan = response.optJSONObject("data")?.optJSONObject("plan")
+                ?: throw IllegalStateException("Сервер не вернул персональный план.")
+            require(plan.optJSONArray("days")?.length() == 30) {
+                "План неполный: ожидалось 30 дней."
+            }
+            plan
+        }
+    }
+
+    suspend fun revisePlan(
+        clientId: String,
+        language: String,
+        basePlan: JSONObject,
+        changeRequest: String,
+        mentors: List<String>,
+        currentDay: Int,
+        preferences: JSONObject = JSONObject(),
+        isActivePlanRevision: Boolean = true,
+        addMentors: List<String> = emptyList()
+    ): Result<JSONObject> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(changeRequest.trim().length >= 3) { "Опиши, что нужно изменить." }
+            require(basePlan.optJSONArray("days")?.length() == 30) { "Не найден полный 30-дневный план." }
+            val mentorArray = JSONArray()
+            mentors.forEach { mentorArray.put(it) }
+            val addArray = JSONArray()
+            addMentors.forEach { addArray.put(it) }
+            val body = JSONObject()
+                .put("clientId", clientId)
+                .put("lang", language)
+                .put("cultureMode", "standard")
+                .put("participatingMentorIds", mentorArray)
+                .put("addMentors", addArray)
+                .put("isActivePlanRevision", isActivePlanRevision)
+                .put("currentDay", currentDay.coerceIn(1, 30))
+                .put("changeRequest", changeRequest.trim().take(2000))
+                .put("preferences", preferences)
+                .put("basePlan", basePlan)
+                .put("images", JSONArray())
+                .put("allowCloudflareFallback", false)
+            val response = post("/api/plan/revise", clientId, body)
+            val plan = response.optJSONObject("data")?.optJSONObject("plan")
+                ?: throw IllegalStateException("Сервер не вернул обновлённый план.")
+            require(plan.optJSONArray("days")?.length() == 30) { "Обновлённый план неполный." }
+            plan
+        }
+    }
+
+    private fun post(path: String, clientId: String, body: JSONObject): JSONObject {
+        val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = CONNECT_TIMEOUT
+            readTimeout = READ_TIMEOUT
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("x-ascend-client", clientId)
+        }
+        try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val result = try { JSONObject(raw) } catch (_: Exception) {
+                throw IllegalStateException("Сервер ASCEND вернул некорректный ответ (HTTP $status).")
+            }
+            if (status !in 200..299 || !result.optBoolean("ok")) {
+                val message = result.optJSONObject("error")?.optString("message")
+                    ?.takeIf(String::isNotBlank)
+                    ?: result.optString("message").takeIf(String::isNotBlank)
+                    ?: "Ошибка ASCEND HTTP $status."
+                throw IllegalStateException(message)
+            }
+            result
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
