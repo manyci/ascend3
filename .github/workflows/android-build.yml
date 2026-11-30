@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-apk-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -37,9 +37,9 @@ jobs:
       - name: Install Android SDK 36
         shell: bash
         run: |
-          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          SDKMANAGER="\${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+            SDKMANAGER="$(find "\${ANDROID_HOME}/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           fi
           test -x "$SDKMANAGER"
           "$SDKMANAGER" --licenses <<'LICENSES'
@@ -69,37 +69,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Diagnose Compose dependencies
+      - name: Diagnose Compose dependency
         working-directory: android
-        shell: bash
-        run: |
-          ./gradlew --no-daemon :app:dependencies --configuration debugCompileClasspath
-          echo "---- Resolved foundation artifacts ----"
-          find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.compose.foundation" -type f \\( -name '*.jar' -o -name '*.aar' \\) -print | sort
-          echo "---- Column class in resolved artifacts ----"
-          while IFS= read -r artifact; do
-            case "$artifact" in
-              *.jar) jar tf "$artifact" | grep -E '(^|/)ColumnKt.class
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ascend-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
- && echo "FOUND IN $artifact" || true ;;
-              *.aar) unzip -p "$artifact" classes.jar > /tmp/compose-classes.jar 2>/dev/null || true
-                     jar tf /tmp/compose-classes.jar 2>/dev/null | grep -E '(^|/)ColumnKt.class
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ascend-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
- && echo "FOUND IN $artifact" || true ;;
-            esac
-          done < <(find "$HOME/.gradle/caches/modules-2/files-2.1/androidx.compose.foundation" -type f \\( -name '*.jar' -o -name '*.aar' \\))
+        run: ./gradlew --no-daemon :app:dependencyInsight --dependency foundation-layout --configuration debugCompileClasspath
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace assembleDebug
