@@ -250,14 +250,47 @@ internal object AscendStore {
         return result
     }
 
+    private fun seededHash(value: String): Int {
+        var hash = 0x811c9dc5.toInt()
+        value.forEach { ch ->
+            hash = hash xor ch.code
+            hash *= 0x01000193
+        }
+        return hash
+    }
+
+    private fun seededRandom(seed: Int): () -> Double {
+        var state = seed
+        return {
+            state += 0x6D2B79F5
+            var t = state
+            t = (t xor (t ushr 15)) * (1 or state)
+            t = (t + ((t xor (t ushr 7)) * (61 or t))) xor t
+            ((t xor (t ushr 14)).toLong() and 0xFFFFFFFFL).toDouble() / 4294967296.0
+        }
+    }
+
+    private fun <T> seededShuffle(source: List<T>, random: () -> Double): List<T> {
+        val result = source.toMutableList()
+        for (i in result.lastIndex downTo 1) {
+            val j = (random() * (i + 1)).toInt()
+            val temp = result[i]
+            result[i] = result[j]
+            result[j] = temp
+        }
+        return result
+    }
+
     suspend fun ensureToday(context: Context, catalog: GuideCatalog) {
         val today = todayKey()
         context.ascendDataStore.edit { p ->
             if (p[DAILY_DATE] != today) {
+                val random = seededRandom(seededHash("looksmax:" + today))
                 val studied = p[STUDIED] ?: emptySet()
-                val guidePool = catalog.guides.filterNot { it.id in studied }.ifEmpty { catalog.guides }
-                val guide = guidePool.getOrNull(Random(today.hashCode().toLong()).nextInt(guidePool.size.coerceAtLeast(1)))
-                val habits = catalog.tasks.shuffled(Random((today + ":habits").hashCode().toLong())).take(3)
+                val unstudied = catalog.guides.filterNot { it.id in studied }
+                val guidePool = if (unstudied.isNotEmpty()) unstudied else catalog.guides
+                val guide = guidePool.getOrNull((random() * guidePool.size.coerceAtLeast(1)).toInt())
+                val habits = seededShuffle(catalog.tasks, random).take(3)
                 val ids = JSONArray()
                 guide?.let { ids.put("guide:" + it.id) }
                 habits.forEach { ids.put(it.id) }
