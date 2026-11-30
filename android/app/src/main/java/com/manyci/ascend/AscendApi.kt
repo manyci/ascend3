@@ -91,10 +91,9 @@ internal object AscendApi {
                 request.put("allowCloudflareFallback", allowCloudflareFallback)
             }
 
-            val endpoint = when {
-                mentors.size == 1 -> "/api/" + mentors.first() + "/chat"
-                threadId.startsWith("grp_") -> "/api/trio/chat"
-                mentors.size == 2 -> "/api/duo/chat"
+            val endpoint = when (mentors.size) {
+                1 -> "/api/" + mentors.first() + "/chat"
+                2 -> "/api/duo/chat"
                 else -> "/api/trio/chat"
             }
             val json = post(endpoint, clientId, request)
@@ -107,7 +106,7 @@ internal object AscendApi {
                     "assistant", reply, mentors.first(), System.currentTimeMillis()
                 ))
             } else {
-                parseGroupReplies(data.opt("results"), mentors)
+                parseGroupReplies(data.opt("replies") ?: data.opt("results"), mentors)
             }
             require(replies.isNotEmpty()) { "Сервер не вернул ответы наставников." }
             val finalMessages = pending.map { if (it.id == localId) it.copy(status = "sent") else it } + replies
