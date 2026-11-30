@@ -1,51 +1,36 @@
-# ASCEND for Android
+# ASCEND Native Android (R10 migration)
 
-This is a small native Android shell around the hosted ASCEND web application.
+This project is the standalone Kotlin + Jetpack Compose Android implementation of ASCEND. It does not embed the website in a WebView.
 
-- Application ID: `com.manyci.ascend`
-- Android minimum: API 24 (Android 7.0)
-- Compile/target SDK: 36
-- Android Gradle Plugin: 8.13.2
-- Gradle wrapper: 8.13
-- Start URL: `https://ascend3-five.vercel.app/`
+## Source of truth
 
-## Important architecture note
+The native client is being ported against the ASCEND R10 web application and uses the existing protected Vercel API for mentor conversations and personalized plan generation. API provider secrets are never packaged in the app.
 
-The APK loads ASCEND from its HTTPS production domain in Android WebView. The AI endpoints and other server functionality remain on Vercel; no API keys or backend secrets are packaged into the APK.
+## Current native implementation
 
-An internet connection is required. WebView local storage and cookies are kept in the app's private data, so profile/chat data stored by the website remains on this device. Uninstalling the app removes that local WebView data.
+- Native Compose navigation for Home, Guides, Chat, Progress, and Profile.
+- R10 content catalog bundled locally: 37 guides, 18 habit tasks, and 7 guide categories.
+- Local device storage for XP, daily check-offs, studied guides, favorites, streaks, chat histories, custom mentor groups, and the 30-day personal plan.
+- Barrett, Chico, Sean, Duo, Trio, and custom mentor groups use the existing server chat endpoints.
+- Photo attachment picker with explicit consent before transmitting an image to an AI provider.
+- Native 30-day plan generation and revision using the existing plan API.
+- Native guide detail and guided practice step timer.
+- Theme, language, privacy toggles, local data erase, and JSON backup export.
 
-When the production website is redeployed, the app receives the new web version automatically the next time it loads the site. Updating the Android APK is only necessary for native-shell changes.
+## Build
 
-## Open in Android Studio
+Open the android/ directory in Android Studio, install Android SDK Platform 36, sync Gradle, and run the app configuration.
 
-1. Clone or download the ASCEND repository.
-2. In Android Studio choose **File → Open** and select the repository's `android/` directory (not the repository root).
-3. Allow Gradle sync to finish. Install Android SDK Platform 36 when prompted.
-4. Connect an Android phone with USB debugging enabled, or start an emulator.
-5. Press **Run** to install the app on the device.
+For a debug APK run: cd android && ./gradlew assembleDebug
 
-The WebView enables JavaScript and DOM storage, keeps HTTPS-only navigation inside the app, opens external links in the browser, supports Android's system file picker for image uploads, and provides an offline/retry screen.
+Output: app/build/outputs/apk/debug/app-debug.apk.
 
-## Build a test APK
+The debug package uses the application ID com.manyci.ascend.debug. The production package ID is com.manyci.ascend.
 
-In Android Studio choose **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+## Data and privacy notes
 
-The debug APK is written to:
+Plan state, chat history, profile, and progress are stored locally on the device. Message text and any explicitly consented image are sent to the ASCEND server and then to the configured AI provider to produce a response. Photo data is not sent merely by selecting a file.
 
-`app/build/outputs/apk/debug/app-debug.apk`
+## Migration status
 
-The debug build uses the application ID `com.manyci.ascend.debug`; the release build uses `com.manyci.ascend`.
-
-## Build a signed release APK
-
-Choose **Build → Generate Signed Bundle / APK… → APK**. Create a new signing key (keystore) or select your existing one. Keep the keystore and its passwords backed up securely; do not commit them to GitHub. Select the release build variant and finish the wizard.
-
-The signed release APK is written under:
-
-`app/build/outputs/apk/release/`
-
-## Notes
-
-- The app currently points to the stable production alias. If Vercel has not yet deployed the newest GitHub commit, the APK will show the currently deployed production site until that deployment completes.
-- This is an online WebView app, not an offline copy of the complete website.
+The native app is an incremental port. Browser-only features that have not yet been reimplemented natively must not be described as complete. Remaining parity work includes the full R10 progress-photo lifecycle and compare view, advanced guided demos/animations, complete backup import with photos, notification scheduling, and full chat actions such as regenerate/edit/retry/autonomous group turns. These must be completed and tested before calling the native migration feature-complete.
