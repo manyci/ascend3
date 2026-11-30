@@ -174,6 +174,29 @@ async function run() {
     photoReservations.forEach((item) => item.release());
 
     _resetMemoryForTests();
+    process.env.AI_IP_DAILY_CREDITS = '20';
+    const sharedIp = '198.51.100.40';
+    const ip1 = await reserveAICredits({ req: makeRequest('client_ip_1', sharedIp), clientId: 'client_ip_1', action: 'chat', credits: 10, forceMemory: true });
+    const ip2 = await reserveAICredits({ req: makeRequest('client_ip_2', sharedIp), clientId: 'client_ip_2', action: 'chat', credits: 10, forceMemory: true });
+    const ip3 = await reserveAICredits({ req: makeRequest('client_ip_3', sharedIp), clientId: 'client_ip_3', action: 'chat', credits: 1, forceMemory: true });
+    assert.strictEqual(ip1.ok, true);
+    assert.strictEqual(ip2.ok, true);
+    assert.strictEqual(ip3.ok, false);
+    assert.strictEqual(ip3.error.code, 'IP_DAILY_LIMIT', 'rotating browser IDs must still hit the shared IP ceiling');
+    ip1.release(); ip2.release();
+
+    _resetMemoryForTests();
+    process.env.AI_IP_DAILY_CREDITS = '500';
+    process.env.AI_GLOBAL_DAILY_CREDITS = '10';
+    const global1 = await reserveAICredits({ req: makeRequest('client_global_1', '192.0.2.1'), clientId: 'client_global_1', action: 'chat', credits: 10, forceMemory: true });
+    const global2 = await reserveAICredits({ req: makeRequest('client_global_2', '192.0.2.2'), clientId: 'client_global_2', action: 'chat', credits: 1, forceMemory: true });
+    assert.strictEqual(global1.ok, true);
+    assert.strictEqual(global2.ok, false);
+    assert.strictEqual(global2.error.code, 'GLOBAL_DAILY_LIMIT');
+    global1.release();
+
+    _resetMemoryForTests();
+    process.env.AI_GLOBAL_DAILY_CREDITS = '1000';
     process.env.VERCEL_ENV = 'production';
     const unavailable = await reserveAICredits({
       req: makeRequest('client_production'),
