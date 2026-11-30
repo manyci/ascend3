@@ -198,7 +198,8 @@ internal fun ChatThreadScreen(
     onRegenerate: (ChatMessage) -> Unit = {},
     autonomousConfig: ChatAutonomousConfig = ChatAutonomousConfig(),
     onAutonomousConfigChange: (ChatAutonomousConfig) -> Unit = {},
-    onDraftChanged: (String) -> Unit = {}
+    onDraftChanged: (String) -> Unit = {},
+    autoThinking: Boolean = false
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var input by rememberSaveable(threadId) { mutableStateOf("") }
@@ -328,11 +329,14 @@ internal fun ChatThreadScreen(
                     }
                 }
             }
-            if (sending) item {
+            if (sending || autoThinking) item {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(17.dp), color = Orange, strokeWidth = 2.dp)
                     Spacer(Modifier.width(9.dp))
-                    Text("Наставники готовят ответ…", color = Muted, fontSize = 11.sp)
+                    Text(
+                        if (sending) "Наставники готовят ответ…" else "Один из наставников продолжает разговор…",
+                        color = Muted, fontSize = 11.sp
+                    )
                 }
             }
         }

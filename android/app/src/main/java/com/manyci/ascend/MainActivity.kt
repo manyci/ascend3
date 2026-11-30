@@ -343,7 +343,8 @@ private fun AscendApp() {
                 mentors = selectedThreadMentors,
                 onBack = { route = "chat" },
                 onOpenPlan = { route = "plan" },
-                sending = chatSending || autoSending,
+                sending = chatSending,
+                autoThinking = autoSending,
                 autonomousConfig = AscendStore.currentAutonomousConfig(snapshot.autonomousJson, selectedThreadId),
                 onAutonomousConfigChange = { config ->
                     scope.launch { AscendStore.saveAutonomousConfig(context, selectedThreadId, config) }
