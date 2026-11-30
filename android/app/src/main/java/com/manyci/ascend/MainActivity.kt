@@ -302,16 +302,24 @@ private fun AscendApp() {
                 focus = focus,
                 allowCloudflareFallback = fresh.cloudflareFallback
             )
+            var continueAutonomous = false
             result.getOrNull()?.let { reply ->
                 if (isViewingTargetThread() && chatDraft.isBlank()) {
                     val latest = AscendStore.currentSnapshot(context, catalog)
                     val latestMessages = AscendStore.readChatMessages(latest.chatJson, threadId)
                     if (latestMessages.lastOrNull { it.role == "user" }?.id == expectedUserMessageId &&
                         latestMessages.none { it.id == reply.id }) {
-                        AscendStore.saveChatMessages(context, threadId, latestMessages + reply)
+                        val updatedMessages = latestMessages + reply
+                        AscendStore.saveChatMessages(context, threadId, updatedMessages)
                         AscendStore.recordAutonomousTurn(context, threadId, focus)
+                        val updatedUserIndex = updatedMessages.indexOfLast { it.role == "user" }
+                        val updatedTrailing = updatedMessages.drop(updatedUserIndex + 1).filter { it.role == "assistant" }
+                        continueAutonomous = updatedTrailing.size < maxAi && updatedTrailing.count { it.autonomous } < 2
                     }
                 }
+            }
+            if (continueAutonomous && isViewingTargetThread() && chatDraft.isBlank()) {
+                scope.launch { maybeSendAutonomousTurn(threadId, mentors, expectedUserMessageId) }
             }
         } catch (_: Exception) {
             // Autonomous turns are optional; regular chat remains available if one fails.
