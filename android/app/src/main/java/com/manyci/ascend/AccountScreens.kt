@@ -228,6 +228,31 @@ private fun SettingRow(title: String, onClick: () -> Unit) {
 }
 
 @Composable
+private fun MentorSettingSlider(
+    mentorId: String,
+    settingKey: String,
+    label: String,
+    value: Int,
+    onSave: (Int) -> Unit
+) {
+    var sliderValue by remember(mentorId, settingKey) { mutableFloatStateOf(value.toFloat()) }
+    LaunchedEffect(value) { sliderValue = value.toFloat() }
+    Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Paper, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text("${sliderValue.toInt()} / 100", color = Muted, fontSize = 10.sp)
+        }
+        Slider(
+            value = sliderValue,
+            onValueChange = { sliderValue = it },
+            onValueChangeFinished = { onSave(sliderValue.toInt().coerceIn(0, 100)) },
+            valueRange = 0f..100f,
+            steps = 19
+        )
+    }
+}
+
+@Composable
 internal fun SettingsScreen(
     snapshot: AppSnapshot,
     onBack: () -> Unit,
@@ -345,17 +370,8 @@ internal fun SettingsScreen(
                     Text(name, color = Orange, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     controls.forEach { (key, label) ->
                         val value = AscendStore.mentorSettingsFor(snapshot.mentorSettingsJson, id).optInt(key)
-                        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(label, color = Paper, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                Text("$value / 100", color = Muted, fontSize = 10.sp)
-                            }
-                            Slider(
-                                value = value.toFloat(),
-                                onValueChange = { onSetMentorSetting(id, key, it.toInt().coerceIn(0, 100)) },
-                                valueRange = 0f..100f,
-                                steps = 19
-                            )
+                        MentorSettingSlider(id, key, label, value) { next ->
+                            onSetMentorSetting(id, key, next)
                         }
                     }
                 }
