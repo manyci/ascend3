@@ -176,7 +176,7 @@ internal object AscendApi {
                 history.put(JSONObject().put("role", it.role).put("text", it.text.take(1000)))
             }
             val mentorArray = JSONArray()
-            mentors.forEach { mentorArray.put(mentor) }
+            mentors.forEach { mentorArray.put(it) }
             val body = JSONObject()
                 .put("clientId", clientId)
                 .put("lang", language)
@@ -247,7 +247,7 @@ internal object AscendApi {
             setRequestProperty("Accept", "application/json")
             setRequestProperty("x-ascend-client", clientId)
         }
-        try {
+        return try {
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
