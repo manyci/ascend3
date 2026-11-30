@@ -221,17 +221,27 @@ private fun AscendApp() {
                     notice = "Гайд отмечен как изученный"
                 } }
             ) else EmptyScreen("Гайд не найден", onBack = { route = "guides" })
-            "practice" -> if (practiceGuide != null) PracticeScreen(
-                guide = practiceGuide,
-                onBack = { route = "guide" },
-                onFinish = {
-                    scope.launch {
-                        AscendStore.studyGuide(context, practiceGuide)
-                        route = "guide"
-                        notice = "Практика завершена"
+            "practice" -> if (practiceGuide != null) {
+                val routine = remember(practiceGuide.id) { AscendStore.loadPracticeRoutine(context, practiceGuide.id) }
+                val resume = snapshot.practiceResume?.takeIf { it.guideId == practiceGuide.id }
+                PracticeScreen(
+                    guide = practiceGuide,
+                    routine = routine,
+                    stats = snapshot.practiceStats[practiceGuide.id] ?: PracticeStats(),
+                    resume = resume,
+                    onBack = { route = "guide" },
+                    onSaveResume = { value -> scope.launch { AscendStore.savePracticeResume(context, value) } },
+                    onClearResume = { scope.launch { AscendStore.clearPracticeResume(context, practiceGuide.id) } },
+                    onFinish = { elapsed ->
+                        scope.launch {
+                            AscendStore.recordPracticeComplete(context, practiceGuide.id, elapsed)
+                            AscendStore.studyGuide(context, practiceGuide)
+                            route = "guide"
+                            notice = "Практика завершена"
+                        }
                     }
-                }
-            ) else EmptyScreen("Практика не найдена", onBack = { route = "guides" })
+                )
+            } else EmptyScreen("Практика не найдена", onBack = { route = "guides" })
             "chat" -> ChatListScreen(
                 snapshot = snapshot,
                 onOpenThread = ::openThread,

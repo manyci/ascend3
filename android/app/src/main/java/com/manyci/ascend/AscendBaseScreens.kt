@@ -412,54 +412,199 @@ private fun GuideInfoCard(title: String, body: String, warning: Boolean = false)
 }
 
 @Composable
-internal fun PracticeScreen(guide: Guide, onBack: () -> Unit, onFinish: () -> Unit) {
-    var step by rememberSaveable(guide.id) { mutableIntStateOf(0) }
-    var seconds by rememberSaveable(guide.id) { mutableIntStateOf(60) }
-    var running by rememberSaveable(guide.id) { mutableStateOf(false) }
-    var completed by rememberSaveable(guide.id) { mutableStateOf(false) }
-    LaunchedEffect(running, seconds) {
-        if (running && seconds > 0) { delay(1000); seconds -= 1 }
-        else if (running && seconds <= 0) running = false
+internal fun PracticeScreen(
+    guide: Guide,
+    routine: PracticeRoutine?,
+    stats: PracticeStats,
+    resume: PracticeResume?,
+    onBack: () -> Unit,
+    onSaveResume: (PracticeResume) -> Unit,
+    onClearResume: () -> Unit,
+    onFinish: (Int) -> Unit
+) {
+    val steps = remember(guide.id, routine) {
+        routine?.steps?.takeIf { it.isNotEmpty() } ?: guide.steps.mapIndexed { index, cue ->
+            PracticeStep("Step " + (index + 1), "hold", 1, 0, 30, "box-breath", null, listOf("front"), emptyList(), "Guided", cue)
+        }
     }
-    val steps = guide.steps
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
-            Column(Modifier.weight(1f)) {
-                Text("ASCEND PRACTICE", color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text(guide.title, color = Paper, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    val startStep = (resume?.step ?: 0).coerceIn(0, (steps.size - 1).coerceAtLeast(0))
+    var stepIndex by rememberSaveable(guide.id) { mutableIntStateOf(startStep) }
+    var remaining by rememberSaveable(guide.id) {
+        mutableIntStateOf(resume?.remaining ?: steps.getOrNull(startStep)?.sec ?: 0)
+    }
+    var elapsed by rememberSaveable(guide.id) { mutableIntStateOf(resume?.elapsedSeconds ?: 0) }
+    var running by rememberSaveable(guide.id) { mutableStateOf(false) }
+    var repSet by rememberSaveable(guide.id) { mutableIntStateOf(resume?.repSet ?: 1) }
+    var repCount by rememberSaveable(guide.id) { mutableIntStateOf(resume?.repCount ?: 0) }
+    var view by rememberSaveable(guide.id) { mutableStateOf(resume?.view ?: "front") }
+    var phase by rememberSaveable(guide.id) { mutableIntStateOf(resume?.phase ?: -1) }
+    var completed by rememberSaveable(guide.id) { mutableStateOf(false) }
+    val current = steps.getOrNull(stepIndex)
+    LaunchedEffect(running, stepIndex) {
+        while (running && remaining > 0) {
+            delay(1000)
+            if (running) {
+                remaining = (remaining - 1).coerceAtLeast(0)
+                elapsed += 1
             }
         }
-        Panel {
-            SectionLabel("ШАГ " + (step + 1) + " ИЗ " + steps.size)
-            Spacer(Modifier.height(12.dp))
-            Text(steps.getOrNull(step).orEmpty(), color = Paper, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp)
-            Spacer(Modifier.height(12.dp))
-            Text("Выполняй движение плавно и без боли. Остановись, если появляется дискомфорт.", color = Muted, fontSize = 12.sp)
+        if (remaining == 0) running = false
+    }
+    LaunchedEffect(stepIndex, remaining, elapsed, repSet, repCount, view, phase, running) {
+        if (!completed) onSaveResume(
+            PracticeResume(guide.id, stepIndex, remaining, elapsed, repSet, repCount, view, phase, !running)
+        )
+    }
+
+    fun saveAndExit() {
+        running = false
+        onSaveResume(PracticeResume(guide.id, stepIndex, remaining, elapsed, repSet, repCount, view, phase, true))
+        onBack()
+    }
+    fun nextStep() {
+        running = false
+        if (stepIndex < steps.lastIndex) {
+            stepIndex += 1
+            val next = steps[stepIndex]
+            remaining = if (next.kind == "reps") 0 else next.sec
+            repSet = 1
+            repCount = 0
+            phase = -1
+            view = next.views.firstOrNull() ?: "front"
+        } else {
+            completed = true
         }
-        Spacer(Modifier.height(12.dp))
-        Panel {
-            SectionLabel("ТАЙМЕР ШАГА")
-            Text(String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60), color = Paper, fontSize = 44.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccentButton(if (running) "Пауза" else "Старт", { running = !running }, Modifier.weight(1f))
-                OutlineAction("Сбросить", { running = false; seconds = 60 }, Modifier.weight(1f))
+    }
+
+    if (completed) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = saveAndExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
+                Text("Практика завершена", color = Paper, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineAction("Назад", { if (step > 0) { step--; seconds = 60; running = false } }, Modifier.weight(1f))
-            AccentButton(if (step == steps.lastIndex) "Завершить" else "Следующий шаг", {
-                running = false
-                if (step == steps.lastIndex) completed = true else { step++; seconds = 60 }
-            }, Modifier.weight(1f))
-        }
-        if (completed) {
-            Spacer(Modifier.height(12.dp))
             Panel {
-                Text("Практика завершена", color = Green, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                AccentButton("Готово", onFinish, Modifier.fillMaxWidth())
+                Text(guide.title, color = Orange, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(String.format(Locale.US, "%02d:%02d", elapsed / 60, elapsed % 60), color = Paper, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                Text("Выполнено шагов: ${steps.size} / ${steps.size}", color = Muted, fontSize = 12.sp)
+                Text("Всего завершённых сессий: ${stats.count}", color = Muted, fontSize = 12.sp)
+                AccentButton("Сохранить результат", {
+                    onClearResume()
+                    onFinish(elapsed)
+                }, Modifier.fillMaxWidth())
             }
+        }
+        return
+    }
+
+    if (current == null) {
+        EmptyScreen("Практика не найдена", saveAndExit)
+        return
+    }
+    val isReps = current.kind == "reps"
+    val sets = current.sets.coerceAtLeast(1)
+    val repsTarget = current.repsTarget.coerceAtLeast(1)
+    val repsComplete = isReps && repCount >= repsTarget
+    val allSetsComplete = isReps && repSet >= sets && repsComplete
+    val views = current.views.ifEmpty { listOf("front") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = ::saveAndExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Сохранить и выйти", tint = Paper) }
+            Column(Modifier.weight(1f)) {
+                Text("ASCEND PRACTICE", color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(guide.title, color = Paper, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                Text(routine?.mode ?: "Guided step-by-step practice", color = Muted, fontSize = 10.sp)
+            }
+            Text("${stepIndex + 1} / ${steps.size}", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("ПРОГРЕСС ПРАКТИКИ")
+                Spacer(Modifier.weight(1f))
+                Text("${stats.count} сессий", color = Muted, fontSize = 10.sp)
+            }
+            Spacer(Modifier.height(7.dp))
+            Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Line)) {
+                Box(Modifier.fillMaxWidth((stepIndex + 1).toFloat() / steps.size.toFloat()).height(7.dp).clip(CircleShape).background(Orange))
+            }
+            Text("Общее время ${(routine?.totalSeconds ?: steps.sumOf { it.sec }) / 60} мин · Выполнено раньше: ${stats.count}", color = Muted, fontSize = 10.sp)
+        }
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(current.demo.uppercase(Locale.US).replace('-', ' '), color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (views.size > 1) {
+                    views.forEach { angle ->
+                        FilterChip(selected = view == angle, onClick = { view = angle }, label = { Text(if (angle == "front") "Спереди" else "Профиль", fontSize = 10.sp) })
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(18.dp)).background(SurfaceTwo), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("◉", color = Orange, fontSize = 42.sp)
+                    Text(if (view == "profile") "ВИД СБОКУ" else "ВИД СПЕРЕДИ", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+                    Text("DEMO · ${current.rigId ?: current.demo}", color = Paper, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (current.phases.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = phase < 0, onClick = { phase = -1 }, label = { Text("Весь цикл", fontSize = 10.sp) })
+                    current.phases.forEachIndexed { index, label ->
+                        FilterChip(selected = phase == index, onClick = { phase = index }, label = { Text(label, fontSize = 10.sp) })
+                    }
+                }
+                Text(if (phase < 0) "Полная последовательность" else "Фаза ${phase + 1}: ${current.phases.getOrNull(phase).orEmpty()}", color = Muted, fontSize = 10.sp)
+            }
+        }
+        Panel {
+            SectionLabel("ШАГ ${stepIndex + 1}")
+            Text(current.title, color = Paper, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            if (current.reps.isNotBlank()) Text(current.reps, color = Orange, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(current.cue, color = Paper, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Выполняй мягко и без боли. Остановись при дискомфорте.", color = Muted, fontSize = 11.sp)
+        }
+        Panel {
+            if (isReps) {
+                SectionLabel("ПОВТОРЫ И ПОДХОДЫ")
+                Text("Подход ${repSet.coerceAtMost(sets)} / $sets", color = Muted, fontSize = 11.sp)
+                Text("$repCount / $repsTarget", color = Paper, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Line)) {
+                    Box(Modifier.fillMaxWidth((repCount.toFloat() / repsTarget).coerceIn(0f,1f)).height(7.dp).clip(CircleShape).background(Orange))
+                }
+                Spacer(Modifier.height(9.dp))
+                when {
+                    allSetsComplete -> AccentButton("Шаг выполнен", ::nextStep, Modifier.fillMaxWidth())
+                    repsComplete -> AccentButton("Следующий подход", { repSet += 1; repCount = 0 }, Modifier.fillMaxWidth())
+                    else -> AccentButton("Добавить повтор", { repCount = (repCount + 1).coerceAtMost(repsTarget) }, Modifier.fillMaxWidth())
+                }
+                OutlineAction("Сбросить повторы", { repSet = 1; repCount = 0 }, Modifier.fillMaxWidth())
+            } else if (current.sec > 0) {
+                SectionLabel("ТАЙМЕР ШАГА")
+                Text(String.format(Locale.US, "%02d:%02d", remaining / 60, remaining % 60), color = Paper, fontSize = 46.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AccentButton(if (running) "Пауза" else "Старт", { if (remaining > 0) running = !running }, Modifier.weight(1f), remaining > 0)
+                    OutlineAction("Сбросить", { running = false; remaining = current.sec }, Modifier.weight(1f))
+                }
+                AccentButton(if (stepIndex == steps.lastIndex) "Завершить практику" else "Следующий шаг", ::nextStep, Modifier.fillMaxWidth(), remaining == 0)
+            } else {
+                SectionLabel("СВОЙ ТЕМП")
+                Text("Выполни рекомендацию в комфортном темпе.", color = Muted, fontSize = 12.sp)
+                AccentButton(if (stepIndex == steps.lastIndex) "Завершить практику" else "Шаг выполнен", ::nextStep, Modifier.fillMaxWidth())
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlineAction("Предыдущий шаг", {
+                if (stepIndex > 0) {
+                    running = false
+                    stepIndex -= 1
+                    val prev = steps[stepIndex]
+                    remaining = if (prev.kind == "reps") 0 else prev.sec
+                    repSet = 1; repCount = 0; phase = -1; view = prev.views.firstOrNull() ?: "front"
+                }
+            }, Modifier.weight(1f), enabled = stepIndex > 0)
+            AccentButton(if (stepIndex == steps.lastIndex) "Готово" else "Пропустить шаг", ::nextStep, Modifier.weight(1f))
         }
     }
 }

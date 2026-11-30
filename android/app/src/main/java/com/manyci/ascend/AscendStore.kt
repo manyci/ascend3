@@ -102,6 +102,8 @@ internal data class AppSnapshot(
     val studiedCategories: Set<String> = emptySet(),
     val favorites: Set<String> = emptySet(),
     val achievements: Map<String, Long> = emptyMap(),
+    val practiceStats: Map<String, PracticeStats> = emptyMap(),
+    val practiceResume: PracticeResume? = null,
     val history: List<HistoryItem> = emptyList(),
     val photos: List<ProgressPhoto> = emptyList(),
     val streakLastDate: String? = null,
@@ -125,6 +127,19 @@ internal data class AppSnapshot(
     val totalToday: Int get() = dailyTasks.size
 }
 
+
+internal data class PracticeStep(
+    val title: String, val kind: String, val sets: Int, val repsTarget: Int, val sec: Int,
+    val demo: String, val rigId: String?, val views: List<String>, val phases: List<String>,
+    val reps: String, val cue: String
+)
+internal data class PracticeRoutine(val mode: String, val steps: List<PracticeStep>, val totalSeconds: Int)
+internal data class PracticeStats(val count: Int = 0, val totalSeconds: Int = 0, val lastAt: Long = 0L)
+internal data class PracticeResume(
+    val guideId: String, val step: Int, val remaining: Int, val elapsedSeconds: Int,
+    val repSet: Int = 1, val repCount: Int = 0, val view: String = "front",
+    val phase: Int = -1, val paused: Boolean = true
+)
 
 internal data class R10Achievement(
     val id: String,
@@ -175,6 +190,8 @@ internal object AscendStore {
     private val STUDIED_CATEGORIES = stringSetPreferencesKey("studied_categories")
     private val FAVORITES = stringSetPreferencesKey("favorite_guides")
     private val ACHIEVEMENTS = stringPreferencesKey("achievements_json")
+    private val PRACTICE_STATS = stringPreferencesKey("practice_stats_json")
+    private val PRACTICE_RESUME = stringPreferencesKey("practice_resume_json")
     private val HISTORY = stringPreferencesKey("progress_history_json")
     private val PHOTOS = stringPreferencesKey("progress_photos_json")
     private val CHATS = stringPreferencesKey("chat_threads_json")
@@ -235,6 +252,32 @@ internal object AscendStore {
         return GuideCatalog(categories, guides, tasks)
     }
 
+    fun loadPracticeRoutine(context: Context, guideId: String): PracticeRoutine? = try {
+        val root = JSONObject(context.assets.open("practice_catalog.json").bufferedReader().use { it.readText() })
+        val item = root.optJSONObject(guideId) ?: return null
+        val array = item.optJSONArray("steps") ?: JSONArray()
+        val steps = (0 until array.length()).mapNotNull { i ->
+            val step = array.optJSONObject(i) ?: return@mapNotNull null
+            val rig = step.optJSONObject("rig")
+            step.optJSONArray("views")
+            val viewsArray = rig?.optJSONArray("views")
+            PracticeStep(
+                title = step.optString("title"),
+                kind = step.optString("kind", "hold"),
+                sets = step.optInt("sets", 1).coerceAtLeast(1),
+                repsTarget = step.optInt("repsTarget", 0).coerceAtLeast(0),
+                sec = step.optInt("sec", 0).coerceAtLeast(0),
+                demo = step.optString("demo", "box-breath"),
+                rigId = rig?.optString("id")?.takeIf(String::isNotBlank),
+                views = if (viewsArray == null) listOf("front") else (0 until viewsArray.length()).map { viewsArray.optString(it) },
+                phases = step.optJSONArray("phases").asStringList(),
+                reps = step.optString("reps"),
+                cue = step.optString("cue")
+            )
+        }
+        PracticeRoutine(item.optString("mode"), steps, steps.sumOf { it.sec })
+    } catch (_: Exception) { null }
+
     private fun JSONArray?.asStringList(): List<String> {
         if (this == null) return emptyList()
         return (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
@@ -276,6 +319,8 @@ internal object AscendStore {
             studiedCategories = studiedCategories,
             favorites = this[FAVORITES] ?: emptySet(),
             achievements = parseAchievements(this[ACHIEVEMENTS] ?: "{}"),
+            practiceStats = parsePracticeStats(this[PRACTICE_STATS] ?: "{}"),
+            practiceResume = parsePracticeResume(this[PRACTICE_RESUME] ?: ""),
             history = parseHistory(this[HISTORY] ?: "[]"),
             photos = parsePhotos(this[PHOTOS] ?: "[]"),
             chatJson = this[CHATS] ?: "{}",
@@ -293,6 +338,44 @@ internal object AscendStore {
             clientId = this[CLIENT_ID] ?: ""
         )
     }
+
+    private fun parsePracticeStats(raw: String): Map<String, PracticeStats> = try {
+        val root = JSONObject(raw)
+        val output = mutableMapOf<String, PracticeStats>()
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val id = keys.next()
+            val item = root.optJSONObject(id) ?: continue
+            output[id] = PracticeStats(
+                item.optInt("count", 0).coerceAtLeast(0),
+                item.optInt("totalSeconds", item.optInt("totalSec", 0)).coerceAtLeast(0),
+                item.optLong("lastAt", 0L).coerceAtLeast(0L)
+            )
+        }
+        output
+    } catch (_: Exception) { emptyMap() }
+
+    private fun parsePracticeResume(raw: String): PracticeResume? = try {
+        if (raw.isBlank()) null else JSONObject(raw).let { item ->
+            val id = item.optString("guideId")
+            if (id.isBlank()) null else PracticeResume(
+                guideId = id,
+                step = item.optInt("step", 0).coerceAtLeast(0),
+                remaining = item.optInt("remaining", 0).coerceAtLeast(0),
+                elapsedSeconds = item.optInt("elapsedSeconds", item.optInt("elapsed", 0)).coerceAtLeast(0),
+                repSet = item.optInt("repSet", 1).coerceAtLeast(1),
+                repCount = item.optInt("repCount", 0).coerceAtLeast(0),
+                view = item.optString("view", "front"),
+                phase = item.optInt("phase", -1),
+                paused = item.optBoolean("paused", true)
+            )
+        }
+    } catch (_: Exception) { null }
+
+    private fun practiceResumeJson(resume: PracticeResume): JSONObject = JSONObject()
+        .put("guideId", resume.guideId).put("step", resume.step).put("remaining", resume.remaining)
+        .put("elapsedSeconds", resume.elapsedSeconds).put("repSet", resume.repSet).put("repCount", resume.repCount)
+        .put("view", resume.view).put("phase", resume.phase).put("paused", resume.paused)
 
     private fun parseAchievements(raw: String): Map<String, Long> = try {
         val source = JSONObject(raw)
@@ -1102,6 +1185,30 @@ internal object AscendStore {
         }
     }
 
+    suspend fun savePracticeResume(context: Context, resume: PracticeResume) {
+        context.ascendDataStore.edit { it[PRACTICE_RESUME] = practiceResumeJson(resume).toString() }
+    }
+
+    suspend fun clearPracticeResume(context: Context, guideId: String) {
+        context.ascendDataStore.edit { p ->
+            val current = parsePracticeResume(p[PRACTICE_RESUME] ?: "")
+            if (current?.guideId == guideId) p[PRACTICE_RESUME] = ""
+        }
+    }
+
+    suspend fun recordPracticeComplete(context: Context, guideId: String, elapsedSeconds: Int) {
+        context.ascendDataStore.edit { p ->
+            val root = try { JSONObject(p[PRACTICE_STATS] ?: "{}") } catch (_: Exception) { JSONObject() }
+            val previous = root.optJSONObject(guideId) ?: JSONObject()
+            root.put(guideId, JSONObject()
+                .put("count", previous.optInt("count", 0) + 1)
+                .put("totalSeconds", previous.optInt("totalSeconds", previous.optInt("totalSec", 0)) + elapsedSeconds.coerceAtLeast(0))
+                .put("lastAt", System.currentTimeMillis()))
+            p[PRACTICE_STATS] = root.toString()
+            if (parsePracticeResume(p[PRACTICE_RESUME] ?: "")?.guideId == guideId) p[PRACTICE_RESUME] = ""
+        }
+    }
+
     suspend fun markChatError(context: Context, threadId: String, message: String) {
         context.ascendDataStore.edit { p ->
             val root = try { JSONObject(p[CHATS] ?: "{}") } catch (_: Exception) { JSONObject() }
@@ -1217,6 +1324,9 @@ internal object AscendStore {
         val importedStudiedCategories = loadCatalog(context).guides
             .filter { it.id in studied }.map { it.category }.toSet()
         val stats = state.optJSONObject("stats") ?: JSONObject()
+        val practiceState = state.optJSONObject("practice") ?: JSONObject()
+        val importedPracticeStats = practiceState.optJSONObject("sessions") ?: JSONObject()
+        val importedPracticeResume = practiceState.optJSONObject("resume")
         val settings = state.optJSONObject("settings") ?: JSONObject()
         val appearance = settings.optJSONObject("appearance") ?: JSONObject()
         val privacy = settings.optJSONObject("privacy") ?: JSONObject()
@@ -1241,6 +1351,8 @@ internal object AscendStore {
             p[STUDIED_CATEGORIES] = importedStudiedCategories
             p[FAVORITES] = favorites
             p[ACHIEVEMENTS] = serializeAchievements(importedAchievements)
+            p[PRACTICE_STATS] = importedPracticeStats.toString()
+            p[PRACTICE_RESUME] = importedPracticeResume?.toString() ?: ""
             p[HISTORY] = normalizedHistory.toString()
             p[PHOTOS] = photoArray.toString()
             p[CHATS] = nativeChats?.toString() ?: "{}"
@@ -1273,6 +1385,13 @@ internal object AscendStore {
             .put("studied", JSONObject())
             .put("favorites", JSONArray(snapshot.favorites.toList()))
             .put("achievements", JSONObject().apply { snapshot.achievements.forEach { (id, timestamp) -> put(id, timestamp) } })
+            .put("practice", JSONObject()
+                .put("sessions", JSONObject().apply {
+                    snapshot.practiceStats.forEach { (id, stats) ->
+                        put(id, JSONObject().put("count", stats.count).put("totalSeconds", stats.totalSeconds).put("lastAt", stats.lastAt))
+                    }
+                })
+                .put("resume", snapshot.practiceResume?.let { practiceResumeJson(it) } ?: JSONObject.NULL))
         snapshot.studied.forEach { state.getJSONObject("studied").put(it, System.currentTimeMillis()) }
         val plans = JSONObject().put("nativePlanJson", snapshot.planJson).put("completedTaskIds", JSONArray(snapshot.planDone.toList()))
         return JSONObject()

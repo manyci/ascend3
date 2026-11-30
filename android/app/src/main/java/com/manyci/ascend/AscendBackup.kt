@@ -43,6 +43,17 @@ internal object AscendBackup {
             .put("achievements", JSONObject().apply {
                 snapshot.achievements.forEach { (id, timestamp) -> put(id, timestamp) }
             })
+            .put("practice", JSONObject()
+                .put("sessions", JSONObject().apply {
+                    snapshot.practiceStats.forEach { (id, stats) ->
+                        put(id, JSONObject().put("count", stats.count).put("totalSeconds", stats.totalSeconds).put("lastAt", stats.lastAt))
+                    }
+                })
+                .put("resume", snapshot.practiceResume?.let {
+                    JSONObject().put("guideId", it.guideId).put("step", it.step).put("remaining", it.remaining)
+                        .put("elapsedSeconds", it.elapsedSeconds).put("repSet", it.repSet).put("repCount", it.repCount)
+                        .put("view", it.view).put("phase", it.phase).put("paused", it.paused)
+                } ?: JSONObject.NULL))
             .put("lastLevel", 1)
             .put("settings", JSONObject()
                 .put("language", snapshot.language)
