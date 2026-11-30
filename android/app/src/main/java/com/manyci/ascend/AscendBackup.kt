@@ -57,7 +57,9 @@ internal object AscendBackup {
             .put("lastLevel", 1)
             .put("settings", JSONObject()
                 .put("language", snapshot.language)
-                .put("notifications", JSONObject().put("enabled", false).put("time", "20:00"))
+                .put("notifications", JSONObject()
+                    .put("enabled", snapshot.notificationsEnabled)
+                    .put("time", snapshot.notificationTime))
                 .put("appearance", JSONObject().put("theme", snapshot.theme).put("grain", snapshot.grain).put("reduceMotion", snapshot.reduceMotion))
                 .put("privacy", JSONObject().put("blurPhotos", snapshot.blurPhotos).put("cloudflareFallback", snapshot.cloudflareFallback)))
 

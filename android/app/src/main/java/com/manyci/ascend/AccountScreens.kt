@@ -229,6 +229,9 @@ internal fun SettingsScreen(
     onSetTheme: (String) -> Unit,
     onSetLanguage: (String) -> Unit,
     onToggle: (String, Boolean) -> Unit,
+    onSetNotifications: (Boolean) -> Unit,
+    onSetNotificationTime: (String) -> Unit,
+    onTestNotification: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
     onErase: () -> Unit
@@ -262,6 +265,27 @@ internal fun SettingsScreen(
                 }
                 ToggleSetting("Текстура плёнки", "Лёгкий зернистый фон", snapshot.grain) { onToggle("grain", it) }
                 ToggleSetting("Уменьшить анимацию", "Сократить движение интерфейса", snapshot.reduceMotion) { onToggle("reduceMotion", it) }
+            }
+        }
+        item {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val parts = snapshot.notificationTime.split(":")
+            val hour = parts.getOrNull(0)?.toIntOrNull() ?: 20
+            val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+            Panel {
+                SectionLabel("УВЕДОМЛЕНИЯ")
+                ToggleSetting("Ежедневное напоминание", "Напомнить о незакрытых заданиях, даже когда ASCEND закрыт", snapshot.notificationsEnabled, onSetNotifications)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Время напоминания", color = Paper, fontSize = 12.sp)
+                        Text("Каждый день · местное время", color = Muted, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = {
+                        android.app.TimePickerDialog(context, { _, h, m -> onSetNotificationTime(String.format(java.util.Locale.US, "%02d:%02d", h, m)) }, hour, minute, true).show()
+                    }) { Text(snapshot.notificationTime, color = Orange, fontWeight = FontWeight.Bold) }
+                }
+                OutlineAction("Отправить тестовое уведомление", onTestNotification, Modifier.fillMaxWidth())
+                Text("Напоминание появляется, только если на сегодня остались незакрытые задания. На Android 13 и новее нужно разрешить уведомления.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
         item {

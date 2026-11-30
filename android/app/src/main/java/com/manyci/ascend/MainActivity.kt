@@ -1,6 +1,10 @@
 package com.manyci.ascend
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -61,6 +65,19 @@ private fun AscendApp() {
             } catch (e: Exception) { notice = e.message ?: "Не удалось создать резервную копию" }
         }
     }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            scope.launch {
+                AscendStore.updateToggle(context, "notifications", true)
+                AscendReminderScheduler.schedule(context, snapshot.notificationTime)
+                notice = "Ежедневные напоминания включены"
+            }
+        } else {
+            scope.launch { AscendStore.updateToggle(context, "notifications", false) }
+            notice = "Разрешение на уведомления не выдано"
+        }
+    }
+
     val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             try {
@@ -80,6 +97,9 @@ private fun AscendApp() {
         AscendStore.ensureToday(context, catalog)
         AscendStore.ensureClientId(context)
         AscendStore.refreshPlanLifecycle(context)
+        val notificationPrefs = AscendStore.notificationPrefs(context)
+        if (notificationPrefs.first) AscendReminderScheduler.schedule(context, notificationPrefs.second)
+        else AscendReminderScheduler.cancel(context)
     }
 
     val selectedGuide = catalog.guides.firstOrNull { it.id == selectedGuideId }
@@ -521,6 +541,36 @@ private fun AscendApp() {
                 onSetTheme = { value -> scope.launch { AscendStore.updateSetting(context, "theme", value) } },
                 onSetLanguage = { value -> scope.launch { AscendStore.updateSetting(context, "language", value) } },
                 onToggle = { key, value -> scope.launch { AscendStore.updateToggle(context, key, value) } },
+                onSetNotifications = { enabled ->
+                    if (!enabled) {
+                        scope.launch {
+                            AscendStore.updateToggle(context, "notifications", false)
+                            AscendReminderScheduler.cancel(context)
+                        }
+                    } else if (Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        scope.launch {
+                            AscendStore.updateToggle(context, "notifications", true)
+                            AscendReminderScheduler.schedule(context, snapshot.notificationTime)
+                            notice = "Ежедневные напоминания включены"
+                        }
+                    }
+                },
+                onSetNotificationTime = { time ->
+                    scope.launch {
+                        AscendStore.updateNotificationTime(context, time)
+                        if (snapshot.notificationsEnabled) AscendReminderScheduler.schedule(context, time)
+                    }
+                },
+                onTestNotification = {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) notice = "Сначала включи ежедневное напоминание и разреши уведомления."
+                    else AscendReminderScheduler.showTest(context)
+                },
                 onExport = {
                     createBackupLauncher.launch("ascend-backup-" + AscendStore.todayKey() + ".json")
                 },
@@ -530,8 +580,12 @@ private fun AscendApp() {
                 onErase = {
                     scope.launch {
                         AscendStore.clearAll(context)
+                        AscendReminderScheduler.cancel(context)
                         AscendStore.ensureToday(context, catalog)
                         AscendStore.ensureClientId(context)
+                        val notificationPrefs = AscendStore.notificationPrefs(context)
+                        if (notificationPrefs.first) AscendReminderScheduler.schedule(context, notificationPrefs.second)
+                        else AscendReminderScheduler.cancel(context)
                         route = "home"
                         notice = "Локальные данные очищены"
                     }

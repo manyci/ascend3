@@ -132,7 +132,9 @@ internal data class AppSnapshot(
     val blurPhotos: Boolean = true,
     val cloudflareFallback: Boolean = false,
     val sharedMemory: Boolean = true,
-    val clientId: String = ""
+    val clientId: String = "",
+    val notificationsEnabled: Boolean = false,
+    val notificationTime: String = "20:00"
 ) {
     val completedToday: Int get() = dailyTasks.count { it.done }
     val totalToday: Int get() = dailyTasks.size
@@ -219,6 +221,8 @@ internal object AscendStore {
     private val CF_FALLBACK = booleanPreferencesKey("cloudflare_fallback")
     private val SHARED_MEMORY = booleanPreferencesKey("shared_memory")
     private val CLIENT_ID = stringPreferencesKey("client_id")
+    private val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+    private val NOTIFICATION_TIME = stringPreferencesKey("notification_time")
 
     fun observe(context: Context, catalog: GuideCatalog): Flow<AppSnapshot> =
         context.ascendDataStore.data.map { it.toSnapshot(catalog) }
@@ -349,7 +353,9 @@ internal object AscendStore {
             blurPhotos = this[BLUR_PHOTOS] ?: true,
             cloudflareFallback = this[CF_FALLBACK] ?: false,
             sharedMemory = this[SHARED_MEMORY] ?: true,
-            clientId = this[CLIENT_ID] ?: ""
+            clientId = this[CLIENT_ID] ?: "",
+            notificationsEnabled = this[NOTIFICATIONS_ENABLED] ?: false,
+            notificationTime = this[NOTIFICATION_TIME]?.takeIf { it.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) } ?: "20:00"
         )
     }
 
@@ -770,6 +776,24 @@ internal object AscendStore {
         } catch (_: Exception) { 0 }
     }
 
+    suspend fun updateNotificationTime(context: Context, time: String) {
+        val safe = time.takeIf { it.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) } ?: "20:00"
+        context.ascendDataStore.edit { it[NOTIFICATION_TIME] = safe }
+    }
+
+    suspend fun notificationPrefs(context: Context): Pair<Boolean, String> {
+        val preferences = context.ascendDataStore.data.first()
+        val time = preferences[NOTIFICATION_TIME]?.takeIf { it.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) } ?: "20:00"
+        return (preferences[NOTIFICATIONS_ENABLED] ?: false) to time
+    }
+
+    suspend fun pendingDailyTaskCount(context: Context): Int {
+        val preferences = context.ascendDataStore.data.first()
+        val ids = try { JSONArray(preferences[DAILY_IDS] ?: "[]") } catch (_: Exception) { JSONArray() }
+        val done = preferences[DAILY_DONE] ?: emptySet()
+        return (0 until ids.length()).count { ids.optString(it) !in done }
+    }
+
     suspend fun updateNickname(context: Context, value: String) {
         context.ascendDataStore.edit { it[NICKNAME] = value.trim().take(32).ifBlank { "Ascender" } }
     }
@@ -791,6 +815,7 @@ internal object AscendStore {
                 "blurPhotos" -> p[BLUR_PHOTOS] = value
                 "cloudflareFallback" -> p[CF_FALLBACK] = value
                 "sharedMemory" -> p[SHARED_MEMORY] = value
+                "notifications" -> p[NOTIFICATIONS_ENABLED] = value
             }
         }
     }
@@ -1390,6 +1415,7 @@ internal object AscendStore {
         val importedPracticeStats = practiceState.optJSONObject("sessions") ?: JSONObject()
         val importedPracticeResume = practiceState.optJSONObject("resume")
         val settings = state.optJSONObject("settings") ?: JSONObject()
+        val notifications = settings.optJSONObject("notifications") ?: JSONObject()
         val appearance = settings.optJSONObject("appearance") ?: JSONObject()
         val privacy = settings.optJSONObject("privacy") ?: JSONObject()
         val incomingClientId: String? = context.ascendDataStore.data.first()[CLIENT_ID]
@@ -1431,6 +1457,9 @@ internal object AscendStore {
             p[BLUR_PHOTOS] = privacy.optBoolean("blurPhotos", true)
             p[CF_FALLBACK] = privacy.optBoolean("cloudflareFallback", false)
             p[SHARED_MEMORY] = nativeSharedMemory ?: true
+            p[NOTIFICATIONS_ENABLED] = notifications.optBoolean("enabled", false)
+            p[NOTIFICATION_TIME] = notifications.optString("time", "20:00")
+                .takeIf { it.matches(Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$")) } ?: "20:00"
             p[CLIENT_ID] = nativeClientId?.takeIf(String::isNotBlank)
                 ?: incomingClientId?.takeIf(String::isNotBlank)
                 ?: ("asc_" + UUID.randomUUID().toString().replace("-", ""))
@@ -1443,6 +1472,8 @@ internal object AscendStore {
             .put("version", 3)
             .put("xp", snapshot.xp)
             .put("profile", JSONObject().put("nickname", snapshot.nickname))
+            .put("settings", JSONObject().put("notifications", JSONObject()
+                .put("enabled", snapshot.notificationsEnabled).put("time", snapshot.notificationTime)))
             .put("streak", JSONObject().put("current", snapshot.streak).put("best", snapshot.bestStreak))
             .put("stats", JSONObject().put("tasks", snapshot.statsTasks).put("guides", snapshot.statsGuides).put("perfect", snapshot.statsPerfect).put("photos", snapshot.statsPhotos))
             .put("studied", JSONObject())
