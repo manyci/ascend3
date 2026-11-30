@@ -32,7 +32,9 @@ function untrustedPromptBlock(label, value) {
   serialized = String(serialized || 'null')
     .replace(/&/g, '\\u0026')
     .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e');
+    .replace(/>/g, '\\u003e')
+    .replace(/BEGIN_UNTRUSTED_DATA:/gi, 'BEGIN_UNTRUSTED_DATA\\u003a')
+    .replace(/END_UNTRUSTED_DATA:/gi, 'END_UNTRUSTED_DATA\\u003a');
 
   return [
     `BEGIN_UNTRUSTED_DATA:${safeLabel}`,
