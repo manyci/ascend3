@@ -504,6 +504,10 @@ private fun GuideInfoCard(title: String, body: String, warning: Boolean = false)
 @Composable
 private fun PracticeMotionDemo(step: PracticeStep, view: String, phase: Int) {
     val rigId = step.rigId
+    if (rigId == null && step.demo in FACE_CANVAS_DEMOS) {
+        FaceCanvasPracticeDemo(step.demo, phase)
+        return
+    }
     if (rigId == null) {
         LegacyPracticeMotionDemo(step, view, phase)
         return
@@ -545,6 +549,334 @@ private fun PracticeMotionDemo(step: PracticeStep, view: String, phase: Int) {
                 } finally {
                     nativeCanvas.restore()
                 }
+            }
+        }
+    }
+}
+
+private val FACE_CANVAS_DEMOS = setOf(
+    "eye-tracking", "eye-relaxation", "lymphatic-massage", "under-eye-massage",
+    "jawline-massage", "cheek-massage", "forehead-massage", "masseter-massage",
+    "neck-curls"
+)
+
+@Composable
+private fun FaceCanvasPracticeDemo(demo: String, phase: Int) {
+    val transition = rememberInfiniteTransition(label = "face-canvas-demo")
+    val u by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(4200), repeatMode = RepeatMode.Restart),
+        label = "face-canvas-progress"
+    )
+    Canvas(Modifier.fillMaxWidth().height(204.dp)) {
+        val scale = minOf(size.width / 440f, size.height / 260f)
+        val ox = (size.width - 440f * scale) / 2f
+        val oy = (size.height - 260f * scale) / 2f
+        fun pt(x: Float, y: Float) = Offset(ox + x * scale, oy + y * scale)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float, color: Color, width: Float = 2f) {
+            drawLine(color, pt(x1, y1), pt(x2, y2), width * scale)
+        }
+        fun circle(x: Float, y: Float, radius: Float, color: Color, outline: Color? = null, width: Float = 1.5f) {
+            drawCircle(color, radius * scale, pt(x, y))
+            if (outline != null) drawCircle(outline, radius * scale, pt(x, y), style = Stroke(width * scale))
+        }
+        fun curve(x1: Float, y1: Float, cx: Float, cy: Float, x2: Float, y2: Float, color: Color, width: Float = 2f) {
+            val a = pt(x1, y1)
+            val b = pt(cx, cy)
+            val d = pt(x2, y2)
+            val shape = Path().apply {
+                moveTo(a.x, a.y)
+                quadraticTo(b.x, b.y, d.x, d.y)
+            }
+            drawPath(shape, color, style = Stroke(width * scale))
+        }
+        fun arrow(x1: Float, y1: Float, cx: Float, cy: Float, x2: Float, y2: Float, color: Color, width: Float = 2.3f) {
+            curve(x1, y1, cx, cy, x2, y2, color, width)
+            val ex = x2 - cx
+            val ey = y2 - cy
+            val angle = kotlin.math.atan2(ey, ex)
+            val head = 7f
+            line(x2, y2, x2 - head * kotlin.math.cos(angle - 0.48f), y2 - head * kotlin.math.sin(angle - 0.48f), color, width)
+            line(x2, y2, x2 - head * kotlin.math.cos(angle + 0.48f), y2 - head * kotlin.math.sin(angle + 0.48f), color, width)
+        }
+        fun finger(x: Float, y: Float, alpha: Float = 0.9f) {
+            circle(x, y, 7f, Color(0x66FF8C4A).copy(alpha = alpha * 0.45f), Color(0xFFFFB184).copy(alpha = alpha), 1.6f)
+            line(x - 3f, y - 1f, x + 3f, y + 1f, Color(0xFFFFE6D6).copy(alpha = alpha), 1.2f)
+        }
+        fun path(block: (Path) -> Unit, color: Color, fill: Boolean = false, width: Float = 1.6f) {
+            val shape = Path()
+            block(shape)
+            drawPath(shape, color, style = if (fill) androidx.compose.ui.graphics.drawscope.Fill else Stroke(width * scale))
+        }
+        fun drawFrontBust(jawGlow: Float = 0f, cheekGlow: Float = 0f, browGlow: Float = 0f, neckGlow: Float = 0f) {
+            val torso = Path().apply {
+                val a = pt(116f, 242f); moveTo(a.x, a.y)
+                val b = pt(124f, 194f); val d = pt(151f, 170f); val e = pt(188f, 186f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                val f = pt(196f, 156f); lineTo(f.x,f.y)
+                val g = pt(244f, 156f); lineTo(g.x,g.y)
+                val h = pt(252f, 186f); val j = pt(289f, 170f); val k = pt(316f, 194f); cubicTo(h.x,h.y,j.x,j.y,k.x,k.y)
+                val l = pt(324f, 242f); lineTo(l.x,l.y); close()
+            }
+            drawPath(torso, Color(0xFF28242E))
+            drawPath(torso, Color(0x995F5965), style = Stroke(1.7f * scale))
+            curve(162f, 204f, 194f, 211f, 214f, 199f, Color(0x667F7783), 1.2f)
+            curve(278f, 204f, 246f, 211f, 226f, 199f, Color(0x667F7783), 1.2f)
+
+            val neck = Path().apply {
+                val a=pt(195f,151f); moveTo(a.x,a.y)
+                val b=pt(198f,177f); val d=pt(192f,194f); quadraticTo(b.x,b.y,d.x,d.y)
+                val e=pt(248f,194f); lineTo(e.x,e.y)
+                val f=pt(242f,177f); val g=pt(245f,151f); quadraticTo(f.x,f.y,g.x,g.y); close()
+            }
+            drawPath(neck, Color(0xFF312A34))
+            drawPath(neck, Color(0xAA8B808D), style = Stroke(1.35f * scale))
+            curve(198f, 157f, 203f, 177f, 216f, 196f, if (neckGlow > 0f) Orange.copy(alpha = 0.35f + neckGlow * 0.5f) else Color(0x557A7380), 1.8f)
+            curve(242f, 157f, 237f, 177f, 224f, 196f, if (neckGlow > 0f) Orange.copy(alpha = 0.35f + neckGlow * 0.5f) else Color(0x557A7380), 1.8f)
+
+            if (neckGlow > 0f) circle(220f, 183f, 25f, Orange.copy(alpha = 0.05f + neckGlow * 0.10f))
+            if (jawGlow > 0f) {
+                circle(220f, 163f, 28f, Orange.copy(alpha = 0.08f * jawGlow))
+                curve(183f, 143f, 202f, 167f, 220f, 168f, Orange.copy(alpha = 0.30f + 0.48f * jawGlow), 2.6f)
+                curve(257f, 143f, 238f, 167f, 220f, 168f, Orange.copy(alpha = 0.30f + 0.48f * jawGlow), 2.6f)
+            }
+            if (cheekGlow > 0f) {
+                circle(194f, 126f, 22f, Orange.copy(alpha = 0.10f * cheekGlow))
+                circle(246f, 126f, 22f, Orange.copy(alpha = 0.10f * cheekGlow))
+            }
+            if (browGlow > 0f) {
+                curve(184f, 87f, 198f, 76f, 211f, 84f, Orange.copy(alpha = 0.35f + 0.45f * browGlow), 2.2f)
+                curve(229f, 84f, 242f, 76f, 256f, 87f, Orange.copy(alpha = 0.35f + 0.45f * browGlow), 2.2f)
+            }
+
+            // Ears, sculpted cranial outline and jaw taper.
+            circle(174f, 111f, 9f, Color(0xFF332E38), Color(0xAAE9E3EA), 1.25f)
+            circle(266f, 111f, 9f, Color(0xFF332E38), Color(0xAAE9E3EA), 1.25f)
+            val face = Path().apply {
+                var a=pt(220f,48f); moveTo(a.x,a.y)
+                var b=pt(254f,48f); var d=pt(265f,75f); var e=pt(265f,105f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(265f,126f); d=pt(257f,145f); e=pt(245f,158f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(235f,168f); d=pt(225f,171f); e=pt(220f,171f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(215f,171f); d=pt(205f,168f); e=pt(195f,158f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(183f,145f); d=pt(175f,126f); e=pt(175f,105f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(175f,75f); d=pt(186f,48f); e=pt(220f,48f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y); close()
+            }
+            drawPath(face, Color(0xFF39313B))
+            drawPath(face, Color(0xFFE9E3EA), style = Stroke(1.65f * scale))
+            val hair = Path().apply {
+                var a=pt(176f,101f); moveTo(a.x,a.y)
+                var b=pt(170f,57f); var d=pt(194f,34f); var e=pt(220f,35f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(252f,33f); d=pt(271f,55f); e=pt(264f,101f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(249f,80f); d=pt(238f,78f); e=pt(225f,83f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(207f,78f); d=pt(191f,79f); e=pt(176f,101f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y); close()
+            }
+            drawPath(hair, Color(0xFF1E1A27))
+            drawPath(hair, Color(0x887D718A), style = Stroke(1.1f * scale))
+            curve(183f, 93f, 198f, 82f, 212f, 91f, Paper.copy(alpha = 0.85f), 2.1f)
+            curve(228f, 91f, 242f, 82f, 257f, 93f, Paper.copy(alpha = 0.85f), 2.1f)
+            // Eye sockets and natural almond-shaped eyes.
+            for (ex in listOf(199f, 241f)) {
+                val eye=Path().apply {
+                    var a=pt(ex-17f,108f); moveTo(a.x,a.y)
+                    var b=pt(ex,99f); var d=pt(ex+17f,108f); quadraticTo(b.x,b.y,d.x,d.y)
+                    b=pt(ex,117f); quadraticTo(b.x,b.y,pt(ex-17f,108f).x,pt(ex-17f,108f).y); close()
+                }
+                drawPath(eye, Color(0xFF211E29))
+                drawPath(eye, Color(0xFFD8D5E1), style = Stroke(1.3f * scale))
+                circle(ex, 108f, 4f, Color(0xFF6D5CAE))
+                circle(ex, 108f, 1.8f, Ink)
+            }
+            curve(220f, 108f, 215f, 130f, 220f, 137f, Color(0x779E96A3), 1.2f)
+            curve(214f, 141f, 220f, 145f, 226f, 141f, Color(0x779E96A3), 1.2f)
+            curve(211f, 151f, 220f, 155f, 229f, 151f, Color(0x88E2D9DF), 1.4f)
+        }
+        fun drawProfileFace(cx: Float, cy: Float, jawGlow: Float = 0f, pitch: Float = 0f) {
+            val torso=Path().apply {
+                var a=pt(cx-82f,244f); moveTo(a.x,a.y)
+                var b=pt(cx-73f,194f); var d=pt(cx-43f,173f); var e=pt(cx+22f,184f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                lineTo(pt(cx+47f,244f).x,pt(cx+47f,244f).y); close()
+            }
+            drawPath(torso, Color(0xFF29252F))
+            drawPath(torso, Color(0x997D7480), style = Stroke(1.55f * scale))
+            val neck=Path().apply {
+                var a=pt(cx-10f,155f); moveTo(a.x,a.y)
+                lineTo(pt(cx-17f,190f).x,pt(cx-17f,190f).y)
+                lineTo(pt(cx+28f,194f).x,pt(cx+28f,194f).y)
+                lineTo(pt(cx+17f,146f).x,pt(cx+17f,146f).y); close()
+            }
+            drawPath(neck, Color(0xFF302A35))
+            drawPath(neck, Color(0x99877E8B), style = Stroke(1.25f * scale))
+            val headShift = pitch * 7f
+            val face=Path().apply {
+                var a=pt(cx-34f,126f+headShift); moveTo(a.x,a.y)
+                var b=pt(cx-48f,93f+headShift); var d=pt(cx-40f,49f+headShift); var e=pt(cx-2f,43f+headShift); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(cx+20f,50f+headShift); d=pt(cx+27f,72f+headShift); e=pt(cx+27f,86f+headShift); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                lineTo(pt(cx+42f,101f+headShift).x,pt(cx+42f,101f+headShift).y)
+                lineTo(pt(cx+28f,108f+headShift).x,pt(cx+28f,108f+headShift).y)
+                lineTo(pt(cx+31f,120f+headShift).x,pt(cx+31f,120f+headShift).y)
+                b=pt(cx+25f,136f+headShift); d=pt(cx+7f,143f+headShift); e=pt(cx-16f,136f+headShift); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y); close()
+            }
+            drawPath(face, Color(0xFF3A323C))
+            drawPath(face, Color(0xFFE7E0E7), style = Stroke(1.6f * scale))
+            val hair=Path().apply {
+                var a=pt(cx-43f,99f+headShift); moveTo(a.x,a.y)
+                var b=pt(cx-48f,60f+headShift); var d=pt(cx-17f,34f+headShift); var e=pt(cx+8f,43f+headShift); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(cx+24f,49f+headShift); d=pt(cx+28f,62f+headShift); e=pt(cx+27f,74f+headShift); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                b=pt(cx+7f,64f+headShift); d=pt(cx-18f,65f+headShift); e=pt(cx-43f,99f+headShift); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y); close()
+            }
+            drawPath(hair, Color(0xFF1D1926))
+            curve(cx+9f, 91f+headShift, cx+20f, 85f+headShift, cx+29f, 92f+headShift, Paper.copy(alpha=0.8f), 1.7f)
+            circle(cx+20f, 98f+headShift, 2.1f, Ink)
+            curve(cx+24f, 125f+headShift, cx+19f, 132f+headShift, cx+12f, 128f+headShift, Color(0x88F1E9F0), 1.2f)
+            if (jawGlow > 0f) {
+                val glow=Path().apply {
+                    var a=pt(cx+3f,121f+headShift); moveTo(a.x,a.y)
+                    var b=pt(cx+17f,118f+headShift); var d=pt(cx+30f,123f+headShift); var e=pt(cx+25f,137f+headShift); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                    b=pt(cx+12f,143f+headShift); quadraticTo(b.x,b.y,pt(cx+3f,121f+headShift).x,pt(cx+3f,121f+headShift).y); close()
+                }
+                drawPath(glow, Orange.copy(alpha=0.25f+0.38f*jawGlow))
+                drawPath(glow, Orange.copy(alpha=0.82f), style=Stroke(1.3f*scale))
+            }
+        }
+
+        drawRect(Color(0xFF101016), topLeft = Offset.Zero, size = size)
+        circle(220f, 128f, 112f, Color.Transparent, Color(0x222C2A3A), 1.2f)
+        val cycle = ((u % 1f) + 1f) % 1f
+        when (demo) {
+            "eye-tracking" -> {
+                val mode: String
+                val gx: Float
+                val gy: Float
+                if (phase == 0) { mode="center"; gx=0f; gy=0f }
+                else if (phase == 1) { mode="horiz"; gx=kotlin.math.sin(u*2f*Math.PI.toFloat()); gy=0f }
+                else if (phase == 2) { mode="vert"; gx=0f; gy=kotlin.math.sin(u*2f*Math.PI.toFloat()) }
+                else if (cycle < 0.12f || (cycle >= 0.52f && cycle < 0.58f) || cycle >= 0.94f) { mode="center"; gx=0f; gy=0f }
+                else if (cycle < 0.52f) { mode="horiz"; gx=kotlin.math.sin(((cycle-0.12f)/0.40f)*2f*Math.PI.toFloat()); gy=0f }
+                else { mode="vert"; gx=0f; gy=kotlin.math.sin(((cycle-0.58f)/0.36f)*2f*Math.PI.toFloat()) }
+                val face=Path().apply {
+                    var a=pt(132f,194f); moveTo(a.x,a.y)
+                    var b=pt(123f,139f); var d=pt(130f,69f); var e=pt(153f,49f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                    b=pt(220f,37f); d=pt(287f,49f); e=pt(308f,69f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                    b=pt(331f,139f); d=pt(318f,177f); e=pt(308f,194f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                    b=pt(270f,210f); d=pt(170f,210f); e=pt(132f,194f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y); close()
+                }
+                drawPath(face, Color(0xFF2D2732))
+                drawPath(face, Color(0xBFEDE7EF), style=Stroke(1.5f*scale))
+                for (ex in listOf(178f,262f)) {
+                    curve(ex-25f, 116f, ex, 100f, ex+25f, 116f, Paper.copy(alpha=0.9f), 2.2f)
+                    curve(ex-25f, 117f, ex, 130f, ex+25f, 117f, Color(0x99E7DDE8), 1.3f)
+                    circle(ex+gx*8.5f, 117f+gy*5f, 8.5f, Color(0xFF493D75), Color(0xFF9D8DD0), 1.2f)
+                    circle(ex+gx*8.5f, 117f+gy*5f, 3.2f, Ink)
+                }
+                curve(220f, 119f, 214f, 150f, 220f, 157f, Color(0x779F95A4), 1.5f)
+                curve(208f, 165f, 220f, 171f, 232f, 165f, Color(0x779F95A4), 1.4f)
+                line(144f, 177f, 296f, 177f, Orange.copy(alpha=if(mode=="horiz")0.94f else 0.35f), 2.2f)
+                arrow(144f, 177f, 220f, 177f, 296f, 177f, Orange.copy(alpha=if(mode=="horiz")0.94f else 0.35f), 2f)
+                arrow(354f, 83f, 354f, 130f, 354f, 180f, Purple.copy(alpha=if(mode=="vert")0.96f else 0.35f), 2f)
+                if (mode=="horiz") circle(220f+gx*61f,177f,4f,Color(0xFFFFA06B))
+                if (mode=="vert") circle(354f,130f+gy*39f,4f,Color(0xFFC4B5FD))
+            }
+            "eye-relaxation" -> {
+                val far = when (phase) { 0 -> 0f; 1,2 -> 1f; else -> if (cycle<0.24f) 0f else if (cycle<0.42f) ((cycle-0.24f)/0.18f).coerceIn(0f,1f) else if(cycle<0.90f)1f else (1f-(cycle-0.90f)/0.10f).coerceIn(0f,1f) }
+                val blink=if(phase==2) 0.72f+0.28f*kotlin.math.sin(u*2f*Math.PI.toFloat()) else if(phase<0 && cycle>0.70f && cycle<0.90f) kotlin.math.sin(((cycle-0.70f)/0.20f)*Math.PI.toFloat()) else 0f
+                drawProfileFace(102f,116f)
+                drawRect(Color(0x22FF6B1A),topLeft=pt(212f,72f),size=androidx.compose.ui.geometry.Size(28f*scale,42f*scale))
+                drawRect(Color(0x88FF9D65),topLeft=pt(212f,72f),size=androidx.compose.ui.geometry.Size(28f*scale,42f*scale),style=Stroke(1.5f*scale))
+                drawRect(Color(0x221678F0),topLeft=pt(336f,56f),size=androidx.compose.ui.geometry.Size(72f*scale,72f*scale))
+                drawRect(Purple.copy(alpha=0.25f+0.55f*far),topLeft=pt(336f,56f),size=androidx.compose.ui.geometry.Size(72f*scale,72f*scale),style=Stroke(1.6f*scale))
+                curve(344f, 113f, 360f, 89f, 372f, 105f, Purple.copy(alpha=0.75f), 1.4f)
+                curve(372f,105f,384f,87f,400f,113f,Purple.copy(alpha=0.75f),1.4f)
+                val targetX=226f+146f*far
+                arrow(150f, 116f, (150f+targetX)/2f, 116f, targetX, 116f, if(far>0.5f) Purple else Orange, 2f)
+                circle(targetX,116f,if(far>0.5f)11f else 5.5f,Color.Transparent,if(far>0.5f)Purple else Orange,2f)
+                if(blink>0.5f) line(116f,94f,129f,95f,Purple.copy(alpha=blink),2f)
+                arrow(254f, 166f, 300f, 166f, 344f, 166f, Purple.copy(alpha=0.8f), 2f)
+            }
+            "lymphatic-massage" -> {
+                val stage = if(phase in 0..2) phase else (cycle*3f).toInt().coerceAtMost(2)
+                val p = if(phase in 0..2) (kotlin.math.sin(u*2f*Math.PI.toFloat()-Math.PI.toFloat()/2f)+1f)*0.5f else (cycle*3f-stage).coerceIn(0f,1f)
+                drawFrontBust(neckGlow=if(stage==2)0.8f else 0.15f)
+                for(s in listOf(-1f,1f)){
+                    arrow(220f+s*6f,76f,220f+s*23f,70f,220f+s*40f,86f,Orange.copy(alpha=if(stage==0)0.95f else 0.25f),2.3f)
+                    arrow(220f+s*13f,126f,220f+s*28f,123f,220f+s*42f,116f,Orange.copy(alpha=if(stage==1)0.95f else 0.25f),2.3f)
+                    arrow(220f+s*34f,150f,220f+s*29f,178f,220f+s*24f,201f,Purple.copy(alpha=if(stage==2)0.96f else 0.25f),2.3f)
+                    val fx=when(stage){0->220f+s*(8f+30f*p);1->220f+s*(14f+27f*p);else->220f+s*(34f-10f*p)}
+                    val fy=when(stage){0->76f+9f*p;1->127f-11f*p;else->150f+51f*p}
+                    finger(fx,fy)
+                }
+            }
+            "under-eye-massage" -> {
+                val p=when(phase){0->0.15f;2->0.85f;else->if(phase==1)(kotlin.math.sin(u*2f*Math.PI.toFloat()-Math.PI.toFloat()/2f)+1f)*0.5f else if(cycle<0.20f)0.08f else if(cycle<0.72f)((cycle-0.20f)/0.52f) else 0.92f}
+                drawFrontBust()
+                for(s in listOf(-1f,1f)){
+                    val ex=220f+s*42f
+                    circle(ex,112f,18f,Color(0x222F2A45),Color(0x99C4B5FD),1.4f)
+                    curve(220f+s*20f,136f,220f+s*46f,141f,220f+s*72f,128f,Color(0x99FFC08F),1.2f)
+                    arrow(220f+s*22f,140f,220f+s*48f,147f,220f+s*74f,128f,Orange,2.1f)
+                    finger(220f+s*(22f+50f*p),140f-12f*p)
+                    circle(ex,112f,25f,Purple.copy(alpha=0.02f),Purple.copy(alpha=0.32f+0.5f*p),1.1f)
+                }
+            }
+            "jawline-massage" -> {
+                val p=when(phase){0->0.08f;1->0.15f+0.57f*((kotlin.math.sin(u*2f*Math.PI.toFloat()-Math.PI.toFloat()/2f)+1f)*0.5f);2->0.68f+0.32f*((kotlin.math.sin(u*2f*Math.PI.toFloat()-Math.PI.toFloat()/2f)+1f)*0.5f);else->cycle}
+                drawFrontBust(jawGlow=0.9f)
+                for(s in listOf(-1f,1f)){
+                    arrow(220f+s*6f,170f,220f+s*35f,155f,220f+s*43f,132f,Orange,2.5f)
+                    val k=if(p<0.68f)p/0.68f else (p-0.68f)/0.32f
+                    val fx=if(p<0.68f)220f+s*(7f+29f*k) else 220f+s*(36f+7f*k)
+                    val fy=if(p<0.68f)170f-22f*k else 148f-20f*k
+                    finger(fx,fy)
+                }
+            }
+            "cheek-massage" -> {
+                val p=when(phase){0->0.10f;2->0.94f;else->(kotlin.math.sin(u*2f*Math.PI.toFloat()-Math.PI.toFloat()/2f)+1f)*0.5f}
+                drawFrontBust(cheekGlow=0.95f)
+                for(s in listOf(-1f,1f)){
+                    arrow(220f+s*13f,130f,220f+s*29f,126f,220f+s*42f,114f,Orange,2.4f)
+                    arrow(220f+s*15f,140f,220f+s*30f,136f,220f+s*41f,122f,Purple.copy(alpha=0.75f),1.8f)
+                    finger(220f+s*(14f+27f*p),133f-16f*p)
+                }
+            }
+            "forehead-massage" -> {
+                val circleMode=phase==2 || (phase<0 && cycle>=0.42f && cycle<0.90f)
+                val p=if(phase==0)0.15f else if(phase==1 || phase<0 && !circleMode)(kotlin.math.sin(u*2f*Math.PI.toFloat()-Math.PI.toFloat()/2f)+1f)*0.5f else cycle
+                drawFrontBust(browGlow=0.9f)
+                for(s in listOf(-1f,1f)){
+                    val tx=220f+s*38f
+                    arrow(220f+s*6f,78f,220f+s*22f,73f,220f+s*36f,84f,Orange.copy(alpha=if(circleMode)0.3f else 0.95f),2.3f)
+                    if(circleMode){
+                        circle(tx,96f,11f,Color.Transparent,Purple,2f)
+                        circle(tx+ kotlin.math.cos(p*2f*Math.PI.toFloat()*s)*8f,96f+kotlin.math.sin(p*2f*Math.PI.toFloat()*s)*8f,4.5f,Orange)
+                    } else finger(220f+s*(7f+29f*p),78f+8f*p)
+                }
+            }
+            "masseter-massage" -> {
+                val relax=when(phase){0->0.25f;1->0.65f;2->1f;else->cycle}
+                drawProfileFace(190f,118f,jawGlow=relax)
+                val muscle=Path().apply {
+                    var a=pt(198f,112f); moveTo(a.x,a.y)
+                    var b=pt(208f,111f); var d=pt(213f,124f); var e=pt(210f,144f); cubicTo(b.x,b.y,d.x,d.y,e.x,e.y)
+                    lineTo(pt(199f,140f).x,pt(199f,140f).y)
+                    b=pt(194f,125f); quadraticTo(b.x,b.y,pt(198f,112f).x,pt(198f,112f).y); close()
+                }
+                drawPath(muscle,Orange.copy(alpha=0.28f+0.42f*relax))
+                drawPath(muscle,Orange.copy(alpha=0.8f),style=Stroke(1.3f*scale))
+                circle(204f,128f,10f,Color.Transparent,Orange,1.8f)
+                finger(204f+5f*kotlin.math.cos(u*4f*Math.PI.toFloat()),128f+5f*kotlin.math.sin(u*4f*Math.PI.toFloat()))
+                drawRect(Color(0xCC0D0D15),topLeft=pt(292f,63f),size=androidx.compose.ui.geometry.Size(122f*scale,111f*scale))
+                drawRect(Purple.copy(alpha=0.35f),topLeft=pt(292f,63f),size=androidx.compose.ui.geometry.Size(122f*scale,111f*scale),style=Stroke(1.2f*scale))
+                line(323f,105f,384f,105f,Paper.copy(alpha=0.8f),7f)
+                line(323f,129f+relax*2f,384f,129f+relax*2f,Paper.copy(alpha=0.8f),7f)
+                arrow(354f,113f,354f,120f,354f,126f,Purple,1.8f)
+            }
+            "neck-curls" -> {
+                val flex=when(phase){0->0.08f;1->0.78f;2->0.24f;else->(kotlin.math.sin(u*2f*Math.PI.toFloat()-Math.PI.toFloat()/2f)+1f)*0.5f}
+                drawProfileFace(184f,122f,jawGlow=0.2f,pitch=flex)
+                curve(174f,163f,202f,180f,208f,195f,Orange.copy(alpha=0.35f+0.5f*flex),3f)
+                curve(203f,163f,215f,180f,214f,196f,Orange.copy(alpha=0.35f+0.5f*flex),3f)
+                arrow(232f,108f,250f,94f,252f,76f,Orange,2.5f)
+                line(104f,216f,302f,216f,Color(0x668D8996),3f)
+                circle(185f,184f,12f,Orange.copy(alpha=0.08f+0.10f*flex),Orange.copy(alpha=0.55f),1.2f)
             }
         }
     }
