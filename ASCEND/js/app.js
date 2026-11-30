@@ -785,6 +785,10 @@
         if (LM.PlanViews) LM.PlanViews.openCreateSheet(el.dataset.threadId || route.arg);
         break;
       }
+      case 'plan-next-cycle': {
+        if (LM.PlanViews) LM.PlanViews.openCreateSheet(el.dataset.threadId || 'barrett');
+        break;
+      }
       case 'plan-toggle-expand': {
         if (LM.PlanViews && LM.PlanViews.toggleProposalExpanded) {
           LM.PlanViews.toggleProposalExpanded(el.dataset.proposalId);
@@ -2187,6 +2191,7 @@
       if (!document.hidden) {
         const before = LM.Store.get().daily.date;
         LM.Game.ensureToday();
+        if (LM.PlanStore && LM.PlanStore.refreshLifecycle) LM.PlanStore.refreshLifecycle();
         if (before !== LM.Store.get().daily.date) rerender();
         else updatePracticeDOM();
       }
@@ -2194,6 +2199,7 @@
     // midnight rollover while the app stays open + reminders
     setInterval(() => {
       if (LM.Store.get().daily.date !== LM.Game.dateKey()) LM.Game.ensureToday();
+      if (LM.PlanStore && LM.PlanStore.refreshLifecycle) LM.PlanStore.refreshLifecycle();
       reminderTick();
     }, 30000);
 
