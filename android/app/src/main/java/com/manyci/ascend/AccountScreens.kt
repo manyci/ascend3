@@ -32,7 +32,8 @@ import java.util.Locale
 internal fun ProgressScreen(
     snapshot: AppSnapshot,
     onOpenPlan: () -> Unit,
-    onOpenPhotos: () -> Unit
+    onOpenPhotos: () -> Unit,
+    onOpenAchievements: () -> Unit
 ) {
     val level = progressLevel(snapshot.xp)
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -120,6 +121,7 @@ internal fun ProgressScreen(
             }
         }
         item {
+            OutlineAction("Достижения · " + snapshot.achievements.size + " / " + R10_ACHIEVEMENTS.size, onOpenAchievements, Modifier.fillMaxWidth())
             OutlineAction("Открыть 30-дневный план", onOpenPlan, Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
             OutlineAction("Фото прогресса · " + snapshot.photos.size, onOpenPhotos, Modifier.fillMaxWidth())
@@ -155,7 +157,8 @@ private fun progressLevel(xp: Int): ProgressLevel {
 internal fun ProfileScreen(
     snapshot: AppSnapshot,
     onOpenSettings: () -> Unit,
-    onSaveNickname: (String) -> Unit
+    onSaveNickname: (String) -> Unit,
+    onOpenAchievements: () -> Unit
 ) {
     var editing by rememberSaveable(snapshot.nickname) { mutableStateOf(snapshot.nickname) }
     var editMode by rememberSaveable { mutableStateOf(false) }
@@ -187,6 +190,12 @@ internal fun ProfileScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 StatCard("ОПЫТ", snapshot.xp.toString() + " XP", Modifier.weight(1f))
                 StatCard("СЕРИЯ", snapshot.streak.toString() + " дней", Modifier.weight(1f))
+            }
+        }
+        item {
+            Panel {
+                SectionLabel("ДОСТИЖЕНИЯ")
+                SettingRow("Разблокировано: " + snapshot.achievements.size + " / " + R10_ACHIEVEMENTS.size, onOpenAchievements)
             }
         }
         item {

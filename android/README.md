@@ -13,6 +13,8 @@ The native client is being ported against the ASCEND R10 web application and use
 - Local device storage for XP, daily check-offs, studied guides, favorites, streaks, chat histories, custom mentor groups, and the 30-day personal plan.
 - Barrett, Chico, Sean, Duo, Trio, and custom mentor groups use the existing server chat endpoints.
 - Photo attachment picker with explicit consent before transmitting an image to an AI provider.
+- Progress photo archive with before/after comparison, private blur mode, and backup import/export including images.
+- R10's 16 achievements, locally persisted and restored through backups.
 - Native 30-day plan generation and revision using the existing plan API.
 - Native guide detail and guided practice step timer.
 - Theme, language, privacy toggles, local data erase, and JSON backup export.
@@ -33,4 +35,4 @@ Plan state, chat history, profile, and progress are stored locally on the device
 
 ## Migration status
 
-The native app is an incremental port. Browser-only features that have not yet been reimplemented natively must not be described as complete. Remaining parity work includes the full R10 progress-photo lifecycle and compare view, advanced guided demos/animations, complete backup import with photos, notification scheduling, and full chat actions such as regenerate/edit/retry/autonomous group turns. These must be completed and tested before calling the native migration feature-complete.
+The native app is an incremental port. Browser-only features that have not yet been reimplemented natively must not be described as complete. Remaining parity work includes advanced guided demos/animations, notification scheduling, and full chat actions such as edit/regenerate/retry, partial-success recovery, and autonomous group turns. These must be completed and tested before calling the native migration feature-complete.

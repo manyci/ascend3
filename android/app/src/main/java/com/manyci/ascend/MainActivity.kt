@@ -101,6 +101,7 @@ private fun AscendApp() {
             "guide" -> "guides"
             "practice" -> "guide"
             "photos" -> "progress"
+            "achievements" -> "progress"
             "chatThread" -> "chat"
             "plan" -> if (selectedThreadId.isNotBlank()) "chatThread" else "home"
             "settings" -> "profile"
@@ -116,6 +117,7 @@ private fun AscendApp() {
         "guide" -> "guides"
         "practice" -> "guides"
         "photos" -> "progress"
+        "achievements" -> "progress"
         "chatThread" -> "chat"
         "plan" -> if (selectedThreadId.isNotBlank()) "chat" else "home"
         "settings" -> "profile"
@@ -296,7 +298,12 @@ private fun AscendApp() {
             "progress" -> ProgressScreen(
                 snapshot = snapshot,
                 onOpenPlan = { selectedThreadId = ""; route = "plan" },
-                onOpenPhotos = { route = "photos" }
+                onOpenPhotos = { route = "photos" },
+                onOpenAchievements = { route = "achievements" }
+            )
+            "achievements" -> AchievementsScreen(
+                snapshot = snapshot,
+                onBack = { route = "progress" }
             )
             "photos" -> ProgressPhotosScreen(
                 snapshot = snapshot,
@@ -344,7 +351,8 @@ private fun AscendApp() {
             "profile" -> ProfileScreen(
                 snapshot = snapshot,
                 onOpenSettings = { route = "settings" },
-                onSaveNickname = { value -> scope.launch { AscendStore.updateNickname(context, value) } }
+                onSaveNickname = { value -> scope.launch { AscendStore.updateNickname(context, value) } },
+                onOpenAchievements = { route = "achievements" }
             )
             "settings" -> SettingsScreen(
                 snapshot = snapshot,

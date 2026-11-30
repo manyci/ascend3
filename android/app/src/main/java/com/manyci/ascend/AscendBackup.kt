@@ -40,7 +40,9 @@ internal object AscendBackup {
             .put("history", buildHistory(snapshot.history))
             .put("studied", JSONObject().apply { snapshot.studied.forEach { put(it, System.currentTimeMillis()) } })
             .put("favorites", JSONArray(snapshot.favorites.toList()))
-            .put("achievements", JSONObject())
+            .put("achievements", JSONObject().apply {
+                snapshot.achievements.forEach { (id, timestamp) -> put(id, timestamp) }
+            })
             .put("lastLevel", 1)
             .put("settings", JSONObject()
                 .put("language", snapshot.language)

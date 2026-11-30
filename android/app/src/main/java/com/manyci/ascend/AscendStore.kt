@@ -94,7 +94,9 @@ internal data class AppSnapshot(
     val statsPhotos: Int = 0,
     val dailyTasks: List<DailyTask> = emptyList(),
     val studied: Set<String> = emptySet(),
+    val studiedCategories: Set<String> = emptySet(),
     val favorites: Set<String> = emptySet(),
+    val achievements: Map<String, Long> = emptyMap(),
     val history: List<HistoryItem> = emptyList(),
     val photos: List<ProgressPhoto> = emptyList(),
     val streakLastDate: String? = null,
@@ -118,6 +120,37 @@ internal data class AppSnapshot(
     val totalToday: Int get() = dailyTasks.size
 }
 
+
+internal data class R10Achievement(
+    val id: String,
+    val name: String,
+    val description: String,
+    val icon: String,
+    val goal: Int,
+    val key: String
+)
+
+internal val R10_ACHIEVEMENTS = listOf(
+    R10Achievement("a-first", "FIRST MOVE", "Выполни первое задание.", "⚡", 1, "tasks"),
+    R10Achievement("a-xp100", "100 CLUB", "Получи 100 XP.", "⭐", 100, "xp"),
+    R10Achievement("a-xp1000", "GRINDER", "Получи 1 000 XP.", "✨", 1000, "xp"),
+    R10Achievement("a-s3", "THREE IN A ROW", "Достигни серии из 3 дней.", "🔥", 3, "streakBest"),
+    R10Achievement("a-s7", "WEEK ONE", "Достигни серии из 7 дней.", "👑", 7, "streakBest"),
+    R10Achievement("a-s30", "IRON HABIT", "Достигни серии из 30 дней.", "🏆", 30, "streakBest"),
+    R10Achievement("a-g1", "STUDENT", "Изучи первый гайд.", "📘", 1, "guides"),
+    R10Achievement("a-g10", "SCHOLAR", "Изучи 10 гайдов.", "📚", 10, "guides"),
+    R10Achievement("a-t30", "WORKHORSE", "Выполни 30 заданий.", "🏋️", 30, "tasks"),
+    R10Achievement("a-t100", "RELENTLESS", "Выполни 100 заданий.", "💪", 100, "tasks"),
+    R10Achievement("a-perfect", "PERFECT DAY", "Выполни все ежедневные задания за день.", "✅", 1, "perfect"),
+    R10Achievement("a-l5", "LEVEL 5", "Достигни 5 уровня.", "🎖️", 5, "level"),
+    R10Achievement("a-l10", "LEVEL 10", "Достигни 10 уровня.", "🏆", 10, "level"),
+    R10Achievement("a-photo", "DOCUMENTED", "Добавь первое фото прогресса.", "📷", 1, "photos"),
+    R10Achievement("a-fav5", "CURATOR", "Сохрани 5 гайдов в избранное.", "⭐", 5, "favorites"),
+    R10Achievement("a-cats", "ALL ROUNDER", "Изучи гайд в каждой из 7 категорий.", "▦", 7, "cats")
+)
+
+internal val R10_HISTORICAL_ACHIEVEMENTS = setOf("a-g1", "a-g10", "a-cats", "a-photo", "a-fav5")
+
 internal object AscendStore {
     private val XP = intPreferencesKey("xp")
     private val NICKNAME = stringPreferencesKey("nickname")
@@ -134,7 +167,9 @@ internal object AscendStore {
     private val PERFECT_PAID = booleanPreferencesKey("perfect_paid")
     private val DAILY_STREAK_BEFORE = stringPreferencesKey("daily_streak_before_json")
     private val STUDIED = stringSetPreferencesKey("studied_guides")
+    private val STUDIED_CATEGORIES = stringSetPreferencesKey("studied_categories")
     private val FAVORITES = stringSetPreferencesKey("favorite_guides")
+    private val ACHIEVEMENTS = stringPreferencesKey("achievements_json")
     private val HISTORY = stringPreferencesKey("progress_history_json")
     private val PHOTOS = stringPreferencesKey("progress_photos_json")
     private val CHATS = stringPreferencesKey("chat_threads_json")
@@ -217,6 +252,8 @@ internal object AscendStore {
                 DailyTask(id, task.title, task.category, task.xp, false, null, id in done)
             }
         }
+        val studiedCategories = this[STUDIED_CATEGORIES]
+            ?: catalog.guides.filter { it.id in studied }.map { it.category }.toSet()
         return AppSnapshot(
             xp = this[XP] ?: 0,
             nickname = this[NICKNAME] ?: "Ascender",
@@ -231,7 +268,9 @@ internal object AscendStore {
             statsPhotos = this[STATS_PHOTOS] ?: 0,
             dailyTasks = daily,
             studied = studied,
+            studiedCategories = studiedCategories,
             favorites = this[FAVORITES] ?: emptySet(),
+            achievements = parseAchievements(this[ACHIEVEMENTS] ?: "{}"),
             history = parseHistory(this[HISTORY] ?: "[]"),
             photos = parsePhotos(this[PHOTOS] ?: "[]"),
             chatJson = this[CHATS] ?: "{}",
@@ -248,6 +287,75 @@ internal object AscendStore {
             sharedMemory = this[SHARED_MEMORY] ?: true,
             clientId = this[CLIENT_ID] ?: ""
         )
+    }
+
+    private fun parseAchievements(raw: String): Map<String, Long> = try {
+        val source = JSONObject(raw)
+        val output = mutableMapOf<String, Long>()
+        val keys = source.keys()
+        while (keys.hasNext()) {
+            val id = keys.next()
+            val value = source.opt(id)
+            val timestamp = when (value) {
+                is Number -> value.toLong()
+                is Boolean -> if (value) 1L else 0L
+                is String -> value.toLongOrNull() ?: if (value.isNotBlank()) 1L else 0L
+                else -> 0L
+            }
+            if (timestamp > 0) output[id] = timestamp
+        }
+        output
+    } catch (_: Exception) { emptyMap() }
+
+    private fun serializeAchievements(values: Map<String, Long>): String =
+        JSONObject().apply { values.forEach { (id, timestamp) -> put(id, timestamp) } }.toString()
+
+    private fun levelForXp(xp: Int): Int {
+        fun xpToReach(level: Int): Double {
+            val n = level - 1
+            return 100.0 * n + 12.5 * n * (n - 1)
+        }
+        var level = 1
+        while (level < 500 && xpToReach(level + 1) <= xp.toDouble()) level++
+        return level
+    }
+
+    private fun achievementValue(p: androidx.datastore.preferences.core.MutablePreferences, key: String): Int =
+        when (key) {
+            "xp" -> p[XP] ?: 0
+            "level" -> levelForXp(p[XP] ?: 0)
+            "streakBest" -> p[BEST_STREAK] ?: 0
+            "tasks" -> p[STATS_TASKS] ?: 0
+            "guides" -> p[STATS_GUIDES] ?: 0
+            "perfect" -> p[STATS_PERFECT] ?: 0
+            "photos" -> p[STATS_PHOTOS] ?: 0
+            "favorites" -> (p[FAVORITES] ?: emptySet()).size
+            "cats" -> (p[STUDIED_CATEGORIES] ?: emptySet()).size
+            else -> 0
+        }
+
+    private fun checkAchievementUnlocks(p: androidx.datastore.preferences.core.MutablePreferences) {
+        val unlocked = parseAchievements(p[ACHIEVEMENTS] ?: "{}").toMutableMap()
+        R10_ACHIEVEMENTS.forEach { achievement ->
+            if (achievement.id !in unlocked && achievementValue(p, achievement.key) >= achievement.goal) {
+                unlocked[achievement.id] = System.currentTimeMillis()
+            }
+        }
+        p[ACHIEVEMENTS] = serializeAchievements(unlocked)
+    }
+
+    private fun reconcileAchievementUnlocks(p: androidx.datastore.preferences.core.MutablePreferences) {
+        val unlocked = parseAchievements(p[ACHIEVEMENTS] ?: "{}").toMutableMap()
+        R10_ACHIEVEMENTS.forEach { achievement ->
+            if (
+                achievement.id !in R10_HISTORICAL_ACHIEVEMENTS &&
+                achievement.id in unlocked &&
+                achievementValue(p, achievement.key) < achievement.goal
+            ) {
+                unlocked.remove(achievement.id)
+            }
+        }
+        p[ACHIEVEMENTS] = serializeAchievements(unlocked)
     }
 
     private fun parseHistory(raw: String): List<HistoryItem> = try {
@@ -304,6 +412,7 @@ internal object AscendStore {
             if (!alreadyAwardedToday) {
                 awardXp(p, 15, "photo", "Progress photo check-in", "photo:checkin")
             }
+            checkAchievementUnlocks(p)
         }
     }
 
@@ -416,7 +525,10 @@ internal object AscendStore {
                 }
             }
             p[DAILY_DONE] = done
-            if (!completing) restoreStreakIfNoXpToday(p)
+            if (!completing) {
+                restoreStreakIfNoXpToday(p)
+                reconcileAchievementUnlocks(p)
+            }
             val allIds = try {
                 val a = JSONArray(p[DAILY_IDS] ?: "[]")
                 (0 until a.length()).map { a.optString(it) }
@@ -434,6 +546,9 @@ internal object AscendStore {
             val studied = (p[STUDIED] ?: emptySet()).toMutableSet()
             val firstStudy = studied.add(guide.id)
             p[STUDIED] = studied
+            val categories = (p[STUDIED_CATEGORIES] ?: emptySet()).toMutableSet()
+            categories.add(guide.category)
+            p[STUDIED_CATEGORIES] = categories
             if (firstStudy) p[STATS_GUIDES] = (p[STATS_GUIDES] ?: 0) + 1
             val done = (p[DAILY_DONE] ?: emptySet()).toMutableSet()
             val guideTaskId = "guide:" + guide.id
@@ -451,6 +566,7 @@ internal object AscendStore {
                 awardXp(p, 25, "bonus", "Perfect day", "bonus:perfect")
             }
             addHistory(p, "guide:" + guide.id, "Studied: " + guide.title, "guide", 0)
+            checkAchievementUnlocks(p)
         }
     }
 
@@ -459,6 +575,7 @@ internal object AscendStore {
             val favorites = (p[FAVORITES] ?: emptySet()).toMutableSet()
             if (!favorites.add(guideId)) favorites.remove(guideId)
             p[FAVORITES] = favorites
+            checkAchievementUnlocks(p)
         }
     }
 
@@ -467,6 +584,7 @@ internal object AscendStore {
         updateStreak(p)
         p[XP] = (p[XP] ?: 0) + xp
         addHistory(p, ref, title, type, xp)
+        checkAchievementUnlocks(p)
     }
 
     private fun addHistory(p: androidx.datastore.preferences.core.MutablePreferences, id: String, title: String, type: String, xp: Int) {
@@ -1078,6 +1196,9 @@ internal object AscendStore {
 
         val profile = state.optJSONObject("profile") ?: JSONObject()
         val streak = state.optJSONObject("streak") ?: JSONObject()
+        val importedAchievements = parseAchievements(state.optJSONObject("achievements")?.toString() ?: "{}")
+        val importedStudiedCategories = loadCatalog(context).guides
+            .filter { it.id in studied }.map { it.category }.toSet()
         val stats = state.optJSONObject("stats") ?: JSONObject()
         val settings = state.optJSONObject("settings") ?: JSONObject()
         val appearance = settings.optJSONObject("appearance") ?: JSONObject()
@@ -1100,7 +1221,9 @@ internal object AscendStore {
             p[DAILY_DONE] = dailyDone
             p[PERFECT_PAID] = daily.optBoolean("perfectPaid", false)
             p[STUDIED] = studied
+            p[STUDIED_CATEGORIES] = importedStudiedCategories
             p[FAVORITES] = favorites
+            p[ACHIEVEMENTS] = serializeAchievements(importedAchievements)
             p[HISTORY] = normalizedHistory.toString()
             p[PHOTOS] = photoArray.toString()
             p[CHATS] = nativeChats?.toString() ?: "{}"
@@ -1119,6 +1242,7 @@ internal object AscendStore {
             p[CLIENT_ID] = nativeClientId?.takeIf(String::isNotBlank)
                 ?: incomingClientId?.takeIf(String::isNotBlank)
                 ?: ("asc_" + UUID.randomUUID().toString().replace("-", ""))
+            checkAchievementUnlocks(p)
         }
     }
 
@@ -1131,6 +1255,7 @@ internal object AscendStore {
             .put("stats", JSONObject().put("tasks", snapshot.statsTasks).put("guides", snapshot.statsGuides).put("perfect", snapshot.statsPerfect).put("photos", snapshot.statsPhotos))
             .put("studied", JSONObject())
             .put("favorites", JSONArray(snapshot.favorites.toList()))
+            .put("achievements", JSONObject().apply { snapshot.achievements.forEach { (id, timestamp) -> put(id, timestamp) } })
         snapshot.studied.forEach { state.getJSONObject("studied").put(it, System.currentTimeMillis()) }
         val plans = JSONObject().put("nativePlanJson", snapshot.planJson).put("completedTaskIds", JSONArray(snapshot.planDone.toList()))
         return JSONObject()
