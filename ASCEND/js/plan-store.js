@@ -589,6 +589,7 @@ window.LM = window.LM || {};
     approveProposal(proposalId, opts) {
       opts = opts || {};
       const uid = opts.userId || getCurrentUserId();
+      refreshExpiredPlans(uid);
       const bucket = getBucket(uid);
       const proposal = bucket.proposals[proposalId];
       if (!proposal || proposal.status === 'cancelled' || proposal.status === 'approved') {
@@ -677,6 +678,7 @@ window.LM = window.LM || {};
 
     pausePlan(planId, userId) {
       const uid = userId || getCurrentUserId();
+      refreshExpiredPlans(uid);
       const bucket = getBucket(uid);
       const p = bucket.plans[planId];
       if (!p || p.status !== 'active') return false;
@@ -691,9 +693,10 @@ window.LM = window.LM || {};
 
     resumePlan(planId, userId) {
       const uid = userId || getCurrentUserId();
+      refreshExpiredPlans(uid);
       const bucket = getBucket(uid);
       const p = bucket.plans[planId];
-      if (!p || p.status === 'cancelled') return false;
+      if (!p || p.status !== 'paused') return false;
       if (bucket.activePlanId && bucket.activePlanId !== planId && bucket.plans[bucket.activePlanId]) {
         bucket.plans[bucket.activePlanId].status = 'paused';
         bucket.plans[bucket.activePlanId].pausedAt = dateKeyNow();
@@ -731,9 +734,10 @@ window.LM = window.LM || {};
 
     cancelPlan(planId, userId) {
       const uid = userId || getCurrentUserId();
+      refreshExpiredPlans(uid);
       const bucket = getBucket(uid);
       const p = bucket.plans[planId];
-      if (!p) return false;
+      if (!p || (p.status !== 'active' && p.status !== 'paused')) return false;
       p.status = 'cancelled';
       if (bucket.activePlanId === planId) bucket.activePlanId = null;
       persist();
