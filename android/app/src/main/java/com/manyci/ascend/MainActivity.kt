@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -41,6 +42,8 @@ private fun AscendApp() {
     var selectedThreadName by rememberSaveable { mutableStateOf("Barrett") }
     var planGoal by rememberSaveable { mutableStateOf("") }
     var chatSending by rememberSaveable { mutableStateOf(false) }
+    var autoSending by rememberSaveable { mutableStateOf(false) }
+    var chatDraft by rememberSaveable { mutableStateOf("") }
     var photoSaving by rememberSaveable { mutableStateOf(false) }
     var photoSaveError by rememberSaveable { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -115,22 +118,22 @@ private fun AscendApp() {
         image: ImagePayload? = null,
         existingMessage: ChatMessage? = null,
         retryTargets: List<String>? = null
-    ) {
-        if (chatSending) return
+    ): Boolean {
+        if (chatSending) return false
         val allMessages = AscendStore.readChatMessages(snapshot.chatJson, selectedThreadId)
         val targetIndex = existingMessage?.let { target -> allMessages.indexOfFirst { it.id == target.id } } ?: -1
         if (existingMessage != null && targetIndex < 0) {
             notice = "Сообщение уже недоступно в этой переписке."
-            return
+            return false
         }
         if (existingMessage?.hasAttachment == true) {
             notice = "Повторная отправка фото недоступна после закрытия чата. Прикрепи изображение заново."
-            return
+            return false
         }
         val cleanText = text.trim().take(1500)
         if (cleanText.isEmpty() && image == null) {
             notice = "Напиши сообщение или прикрепи фотографию."
-            return
+            return false
         }
         val history = if (existingMessage == null) allMessages else allMessages.take(targetIndex)
         val preservedReplies = if (retryTargets.isNullOrEmpty() || existingMessage == null) emptyList() else {
@@ -172,8 +175,82 @@ private fun AscendApp() {
                 AscendStore.markChatError(context, selectedThreadId, error.message ?: "Не удалось получить ответ")
                 notice = error.message ?: "Не удалось получить ответ"
             }
+            return error == null
         } finally {
             chatSending = false
+        }
+    }
+
+
+    suspend fun maybeSendAutonomousTurn(threadId: String, mentors: List<String>, expectedUserMessageId: String) {
+        if (mentors.size !in 2..3 || route != "chatThread" || threadId != selectedThreadId) return
+        val initialSnapshot = AscendStore.currentSnapshot(context, catalog)
+        var config = AscendStore.currentAutonomousConfig(initialSnapshot.autonomousJson, threadId)
+        if (!config.enabled) return
+        val idleMs = when (config.frequency) { "rare" -> 28_000L; "active" -> 7_000L; else -> 14_000L }
+        val cooldownMs = when (config.frequency) { "rare" -> 90_000L; "active" -> 22_000L; else -> 45_000L }
+        delay(idleMs)
+        if (route != "chatThread" || selectedThreadId != threadId || chatDraft.isNotBlank() || chatSending || autoSending) return
+        val now = System.currentTimeMillis()
+        if (config.lastAt > 0 && now - config.lastAt < cooldownMs) {
+            delay(cooldownMs - (now - config.lastAt))
+        }
+        if (route != "chatThread" || selectedThreadId != threadId || chatDraft.isNotBlank() || chatSending || autoSending) return
+        val fresh = AscendStore.currentSnapshot(context, catalog)
+        config = AscendStore.currentAutonomousConfig(fresh.autonomousJson, threadId)
+        if (!config.enabled) return
+        val messages = AscendStore.readChatMessages(fresh.chatJson, threadId)
+        if (messages.lastOrNull()?.status != "sent") return
+        val userIndex = messages.indexOfLast { it.role == "user" }
+        if (userIndex < 0 || messages[userIndex].id != expectedUserMessageId || messages[userIndex].status != "sent") return
+        val userText = messages[userIndex].text.lowercase()
+        if (listOf("только один", "пусть ответит только", "ответь один", "only one", "just one mentor", "no other mentor").any { it in userText }) return
+        val trailing = messages.drop(userIndex + 1).filter { it.role == "assistant" }
+        val maxAi = if (mentors.size >= 3) 4 else 3
+        val autonomousCount = trailing.count { it.autonomous }
+        if (trailing.size >= maxAi || autonomousCount >= 2) return
+        val seen = trailing.map { it.sender }.filter { it in mentors }.toSet()
+        val unseen = mentors.filter { it !in seen }
+        val lastSpeaker = trailing.lastOrNull { it.sender in mentors }?.sender
+        val speaker = unseen.firstOrNull() ?: run {
+            val index = mentors.indexOf(lastSpeaker)
+            mentors.getOrNull(if (index < 0) 0 else (index + 1) % mentors.size) ?: mentors.first()
+        }
+        val focus = if (autonomousCount >= 1) "check_in_user" else when (speaker) {
+            "chico" -> "compare"
+            "sean" -> "refine"
+            else -> "disagree"
+        }
+        if (route != "chatThread" || selectedThreadId != threadId || chatDraft.isNotBlank()) return
+        autoSending = true
+        try {
+            val result = AscendApi.sendAutonomousReply(
+                clientId = fresh.clientId.ifBlank { AscendStore.ensureClientId(context) },
+                language = fresh.language,
+                nickname = fresh.nickname,
+                threadId = threadId,
+                mentors = mentors,
+                groupName = selectedThreadName,
+                history = messages,
+                preferredSpeaker = speaker,
+                focus = focus,
+                allowCloudflareFallback = fresh.cloudflareFallback
+            )
+            result.getOrNull()?.let { reply ->
+                if (route == "chatThread" && selectedThreadId == threadId && chatDraft.isBlank()) {
+                    val latest = AscendStore.currentSnapshot(context, catalog)
+                    val latestMessages = AscendStore.readChatMessages(latest.chatJson, threadId)
+                    if (latestMessages.lastOrNull { it.role == "user" }?.id == expectedUserMessageId &&
+                        latestMessages.none { it.id == reply.id }) {
+                        AscendStore.saveChatMessages(context, threadId, latestMessages + reply)
+                        AscendStore.recordAutonomousTurn(context, threadId, focus)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Autonomous turns are optional; regular chat remains available if one fails.
+        } finally {
+            autoSending = false
         }
     }
 
@@ -266,14 +343,38 @@ private fun AscendApp() {
                 mentors = selectedThreadMentors,
                 onBack = { route = "chat" },
                 onOpenPlan = { route = "plan" },
-                sending = chatSending,
-                onSend = { text, image -> scope.launch { performChatSend(text, image) } },
+                sending = chatSending || autoSending,
+                autonomousConfig = AscendStore.currentAutonomousConfig(snapshot.autonomousJson, selectedThreadId),
+                onAutonomousConfigChange = { config ->
+                    scope.launch { AscendStore.saveAutonomousConfig(context, selectedThreadId, config) }
+                },
+                onDraftChanged = { chatDraft = it },
+                onSend = { text, image ->
+                    chatDraft = ""
+                    scope.launch {
+                        val threadId = selectedThreadId
+                        val groupMentors = selectedThreadMentors
+                        val ok = performChatSend(text, image)
+                        if (ok && groupMentors.size >= 2) {
+                            val latest = AscendStore.currentSnapshot(context, catalog)
+                            val lastUser = AscendStore.readChatMessages(latest.chatJson, threadId).lastOrNull { it.role == "user" }
+                            if (lastUser != null) scope.launch { maybeSendAutonomousTurn(threadId, groupMentors, lastUser.id) }
+                        }
+                    }
+                },
                 onRetry = { message -> scope.launch {
-                    performChatSend(
+                    val ok = performChatSend(
                         message.text,
                         existingMessage = message,
                         retryTargets = message.failedTargets.takeIf { it.isNotEmpty() }
                     )
+                    if (ok && selectedThreadMentors.size >= 2) {
+                        val threadId = selectedThreadId
+                        val groupMentors = selectedThreadMentors
+                        val latest = AscendStore.currentSnapshot(context, catalog)
+                        val lastUser = AscendStore.readChatMessages(latest.chatJson, threadId).lastOrNull { it.role == "user" }
+                        if (lastUser != null) scope.launch { maybeSendAutonomousTurn(threadId, groupMentors, lastUser.id) }
+                    }
                 } },
                 onEdit = { message, text -> scope.launch { performChatSend(text, existingMessage = message) } },
                 onRegenerate = { assistant ->

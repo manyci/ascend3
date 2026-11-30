@@ -208,6 +208,59 @@ internal object AscendApi {
         return output
     }
 
+
+    suspend fun sendAutonomousReply(
+        clientId: String,
+        language: String,
+        nickname: String,
+        threadId: String,
+        mentors: List<String>,
+        groupName: String,
+        history: List<ChatMessage>,
+        preferredSpeaker: String,
+        focus: String,
+        allowCloudflareFallback: Boolean
+    ): Result<ChatMessage?> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(mentors.size in 2..3) { "Автономные ответы доступны только для групп." }
+            require(preferredSpeaker in mentors) { "Наставник не входит в эту группу." }
+            val body = JSONObject()
+                .put("clientId", clientId)
+                .put("lang", language)
+                .put("profile", JSONObject().put("nickname", nickname.take(32)))
+                .put("messages", historyForApi(history, threadId))
+                .put("preferredSpeaker", preferredSpeaker)
+                .put("focus", focus)
+                .put("cultureMode", "standard")
+                .put("allowCloudflareFallback", allowCloudflareFallback)
+            if (threadId.startsWith("grp_")) {
+                body.put("allowedTargets", JSONArray(mentors))
+                body.put("groupName", groupName.take(48))
+            }
+            val endpoint = if (mentors.size >= 3) "/api/trio/autonomous" else "/api/duo/autonomous"
+            val response = post(endpoint, clientId, body)
+            val data = response.optJSONObject("data") ?: JSONObject()
+            if (data.optBoolean("skipped") || data.opt("reply") == null) return@runCatching null
+            val reply = data.optJSONObject("reply") ?: return@runCatching null
+            val messageText = reply.optString("reply").take(8000)
+            if (messageText.isBlank()) return@runCatching null
+            ChatMessage(
+                id = "msg_" + UUID.randomUUID().toString().replace("-", "").take(12),
+                role = "assistant",
+                text = messageText,
+                sender = reply.optString("sender", preferredSpeaker).takeIf { it in mentors } ?: preferredSpeaker,
+                timestamp = System.currentTimeMillis(),
+                status = "sent",
+                replyToId = history.lastOrNull { it.role == "user" }?.id,
+                followUps = reply.optJSONArray("followUps")?.let { values ->
+                    (0 until values.length()).map { values.optString(it) }.filter(String::isNotBlank).take(3)
+                } ?: emptyList(),
+                emotion = reply.optString("emotion", "neutral"),
+                autonomous = true
+            )
+        }
+    }
+
     suspend fun generatePlan(
         clientId: String,
         language: String,

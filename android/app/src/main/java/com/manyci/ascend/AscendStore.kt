@@ -89,6 +89,15 @@ internal data class ChatMessage(
     val failedTargets: List<String> = emptyList()
 )
 
+internal data class ChatAutonomousConfig(
+    val frequency: String = "normal",
+    val allowInitiative: Boolean = true,
+    val lastAt: Long = 0L,
+    val lastTopic: String = ""
+) {
+    val enabled: Boolean get() = frequency != "off" && allowInitiative
+}
+
 internal data class AppSnapshot(
     val xp: Int = 0,
     val nickname: String = "Ascender",
@@ -112,6 +121,7 @@ internal data class AppSnapshot(
     val dailyPerfectPaid: Boolean = false,
     val chatJson: String = "{}",
     val groupsJson: String = "{}",
+    val autonomousJson: String = "{}",
     val planJson: String = "",
     val pendingPlanProposalJson: String = "",
     val planDone: Set<String> = emptySet(),
@@ -197,6 +207,7 @@ internal object AscendStore {
     private val PHOTOS = stringPreferencesKey("progress_photos_json")
     private val CHATS = stringPreferencesKey("chat_threads_json")
     private val GROUPS = stringPreferencesKey("chat_groups_json")
+    private val AUTONOMOUS = stringPreferencesKey("chat_autonomous_json")
     private val PLAN = stringPreferencesKey("personal_plan_json")
     private val PLAN_PROPOSAL = stringPreferencesKey("personal_plan_proposal_json")
     private val PLAN_DONE = stringSetPreferencesKey("personal_plan_done")
@@ -327,6 +338,7 @@ internal object AscendStore {
             photos = parsePhotos(this[PHOTOS] ?: "[]"),
             chatJson = this[CHATS] ?: "{}",
             groupsJson = this[GROUPS] ?: "{}",
+            autonomousJson = this[AUTONOMOUS] ?: "{}",
             planJson = this[PLAN] ?: "",
             pendingPlanProposalJson = this[PLAN_PROPOSAL] ?: "",
             planDone = this[PLAN_DONE] ?: emptySet(),
@@ -837,6 +849,48 @@ internal object AscendStore {
         }
     }
 
+    fun currentAutonomousConfig(raw: String, threadId: String): ChatAutonomousConfig = try {
+        val root = JSONObject(raw)
+        val item = root.optJSONObject(threadId) ?: JSONObject()
+        val frequency = item.optString("frequency", "normal")
+        ChatAutonomousConfig(
+            frequency = if (frequency in setOf("off", "rare", "normal", "active")) frequency else "normal",
+            allowInitiative = item.optBoolean("allowInitiative", true),
+            lastAt = item.optLong("lastAt", 0L).coerceAtLeast(0L),
+            lastTopic = item.optString("lastTopic").take(160)
+        )
+    } catch (_: Exception) { ChatAutonomousConfig() }
+
+    suspend fun saveAutonomousConfig(context: Context, threadId: String, config: ChatAutonomousConfig) {
+        context.ascendDataStore.edit { p ->
+            val root = try { JSONObject(p[AUTONOMOUS] ?: "{}") } catch (_: Exception) { JSONObject() }
+            val validFrequency = config.frequency.takeIf { it in setOf("off", "rare", "normal", "active") } ?: "normal"
+            val previous = root.optJSONObject(threadId) ?: JSONObject()
+            root.put(threadId, JSONObject()
+                .put("frequency", validFrequency)
+                .put("allowInitiative", config.allowInitiative)
+                .put("lastAt", previous.optLong("lastAt", config.lastAt))
+                .put("lastTopic", previous.optString("lastTopic", config.lastTopic).take(160)))
+            p[AUTONOMOUS] = root.toString()
+        }
+    }
+
+    suspend fun recordAutonomousTurn(context: Context, threadId: String, topic: String) {
+        context.ascendDataStore.edit { p ->
+            val root = try { JSONObject(p[AUTONOMOUS] ?: "{}") } catch (_: Exception) { JSONObject() }
+            val previous = root.optJSONObject(threadId) ?: JSONObject()
+            previous.put("lastAt", System.currentTimeMillis())
+            previous.put("lastTopic", topic.filter { it >= ' ' }.take(160))
+            if (!previous.has("frequency")) previous.put("frequency", "normal")
+            if (!previous.has("allowInitiative")) previous.put("allowInitiative", true)
+            root.put(threadId, previous)
+            p[AUTONOMOUS] = root.toString()
+        }
+    }
+
+    suspend fun currentSnapshot(context: Context, catalog: GuideCatalog): AppSnapshot =
+        context.ascendDataStore.data.first().toSnapshot(catalog)
+
     suspend fun saveGroup(context: Context, groupId: String, name: String, mentors: List<String>) {
         context.ascendDataStore.edit { p ->
             val groups = try { JSONObject(p[GROUPS] ?: "{}") } catch (_: Exception) { JSONObject() }
@@ -1249,7 +1303,8 @@ internal object AscendStore {
         nativePlanDone: Set<String>,
         nativePlanProposalJson: String?,
         nativeSharedMemory: Boolean?,
-        nativeClientId: String?
+        nativeClientId: String?,
+        nativeAutonomousJson: String? = null
     ) {
         val daily = state.optJSONObject("daily") ?: JSONObject()
         val dailyTasks = daily.optJSONArray("tasks") ?: JSONArray()
@@ -1364,6 +1419,7 @@ internal object AscendStore {
             p[PHOTOS] = photoArray.toString()
             p[CHATS] = nativeChats?.toString() ?: "{}"
             p[GROUPS] = nativeGroups?.toString() ?: "{}"
+            p[AUTONOMOUS] = nativeAutonomousJson ?: "{}"
             p[PLAN] = importedPlan?.toString() ?: ""
             p[PLAN_PROPOSAL] = nativePlanProposalJson ?: ""
             p[PLAN_DONE] = planCompleted
@@ -1391,6 +1447,7 @@ internal object AscendStore {
             .put("stats", JSONObject().put("tasks", snapshot.statsTasks).put("guides", snapshot.statsGuides).put("perfect", snapshot.statsPerfect).put("photos", snapshot.statsPhotos))
             .put("studied", JSONObject())
             .put("favorites", JSONArray(snapshot.favorites.toList()))
+            .put("autonomous", JSONObject(snapshot.autonomousJson))
             .put("achievements", JSONObject().apply { snapshot.achievements.forEach { (id, timestamp) -> put(id, timestamp) } })
             .put("practice", JSONObject()
                 .put("sessions", JSONObject().apply {

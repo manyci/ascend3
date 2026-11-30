@@ -195,7 +195,10 @@ internal fun ChatThreadScreen(
     sending: Boolean = false,
     onRetry: (ChatMessage) -> Unit = {},
     onEdit: (ChatMessage, String) -> Unit = { _, _ -> },
-    onRegenerate: (ChatMessage) -> Unit = {}
+    onRegenerate: (ChatMessage) -> Unit = {},
+    autonomousConfig: ChatAutonomousConfig = ChatAutonomousConfig(),
+    onAutonomousConfigChange: (ChatAutonomousConfig) -> Unit = {},
+    onDraftChanged: (String) -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var input by rememberSaveable(threadId) { mutableStateOf("") }
@@ -207,6 +210,8 @@ internal fun ChatThreadScreen(
     }
     val messages = remember(snapshot.chatJson, threadId) { AscendStore.readChatMessages(snapshot.chatJson, threadId) }
     var editingMessageId by rememberSaveable(threadId) { mutableStateOf("") }
+    var showAutonomousSettings by rememberSaveable(threadId) { mutableStateOf(false) }
+    LaunchedEffect(input) { onDraftChanged(input) }
     var editDraft by rememberSaveable(threadId) { mutableStateOf("") }
     val editingMessage = messages.firstOrNull { it.id == editingMessageId && it.role == "user" }
 
@@ -216,6 +221,20 @@ internal fun ChatThreadScreen(
             Column(Modifier.weight(1f)) {
                 Text(title, color = Paper, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(mentors.joinToString(" · ") { it.replaceFirstChar(Char::uppercase) }, color = Muted, fontSize = 10.sp)
+            }
+            if (mentors.size >= 2) {
+                TextButton(onClick = { showAutonomousSettings = true }) {
+                    Text(
+                        when {
+                            !autonomousConfig.enabled -> "Авто: выкл."
+                            autonomousConfig.frequency == "rare" -> "Авто: редко"
+                            autonomousConfig.frequency == "active" -> "Авто: часто"
+                            else -> "Авто: обычно"
+                        },
+                        color = if (autonomousConfig.enabled) Orange else Muted,
+                        fontSize = 10.sp
+                    )
+                }
             }
             TextButton(onClick = onOpenPlan) {
                 Icon(Icons.Filled.FitnessCenter, null, tint = Orange, modifier = Modifier.size(15.dp))
@@ -333,7 +352,7 @@ internal fun ChatThreadScreen(
                 Icon(Icons.Filled.CameraAlt, null, tint = Muted)
             }
             OutlinedTextField(
-                value = input, onValueChange = { input = it.take(1500) },
+                value = input, onValueChange = { input = it.take(1500); onDraftChanged(input) },
                 modifier = Modifier.weight(1f), placeholder = { Text("Сообщение…") },
                 maxLines = 4, shape = RoundedCornerShape(16.dp)
             )
@@ -344,12 +363,59 @@ internal fun ChatThreadScreen(
                     val payload = if (uri != null) encodeChatImage(context, uri) else null
                     onSend(input, payload)
                     input = ""
+                    onDraftChanged("")
                     selectedImage = null
                     consent = false
                 },
                 enabled = !sending && (input.isNotBlank() || selectedImage != null)
             ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = Orange) }
         }
+    }
+    if (showAutonomousSettings && mentors.size >= 2) {
+        AlertDialog(
+            onDismissRequest = { showAutonomousSettings = false },
+            title = { Text("Автономная инициатива") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "После твоего сообщения наставник может самостоятельно продолжить обсуждение, пока этот чат открыт.",
+                        color = Muted, fontSize = 12.sp
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Разрешить инициативу", color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Можно отключить в любой момент", color = Muted, fontSize = 10.sp)
+                        }
+                        Switch(
+                            checked = autonomousConfig.allowInitiative && autonomousConfig.frequency != "off",
+                            onCheckedChange = { enabled ->
+                                onAutonomousConfigChange(autonomousConfig.copy(
+                                    allowInitiative = enabled,
+                                    frequency = if (enabled && autonomousConfig.frequency == "off") "normal" else autonomousConfig.frequency
+                                ))
+                            }
+                        )
+                    }
+                    Text("Частота", color = Paper, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    listOf("rare" to "Редко", "normal" to "Обычно", "active" to "Часто").forEach { (value, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                onAutonomousConfigChange(autonomousConfig.copy(frequency = value, allowInitiative = true))
+                            }.padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = autonomousConfig.frequency == value && autonomousConfig.allowInitiative,
+                                onClick = { onAutonomousConfigChange(autonomousConfig.copy(frequency = value, allowInitiative = true)) }
+                            )
+                            Text(label, color = Paper, fontSize = 12.sp)
+                        }
+                    }
+                    Text("В фоне, при наборе текста и после лимита ответов инициатива не запускается.", color = Muted, fontSize = 10.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAutonomousSettings = false }) { Text("Готово", color = Orange) } }
+        )
     }
     if (editingMessage != null) {
         AlertDialog(

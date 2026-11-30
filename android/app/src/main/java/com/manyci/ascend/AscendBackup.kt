@@ -83,6 +83,7 @@ internal object AscendBackup {
             .put("nativePlanDone", JSONArray(snapshot.planDone.toList()))
             .put("nativePlanProposalJson", snapshot.pendingPlanProposalJson)
             .put("nativeSharedMemory", snapshot.sharedMemory).put("nativeClientId", snapshot.clientId)
+            .put("nativeAutonomous", JSONObject(snapshot.autonomousJson))
             .toString(2)
     }
 
@@ -131,7 +132,8 @@ internal object AscendBackup {
                 root.optJSONObject("nativeGroups"), root.optString("nativePlanJson").takeIf(String::isNotBlank),
                 done, root.optString("nativePlanProposalJson").takeIf(String::isNotBlank),
                 if (root.has("nativeSharedMemory")) root.optBoolean("nativeSharedMemory") else null,
-                root.optString("nativeClientId").takeIf(String::isNotBlank)
+                root.optString("nativeClientId").takeIf(String::isNotBlank),
+                root.optJSONObject("nativeAutonomous")?.toString()
             )
             staged.swap.commit()
         } catch (e: Exception) {
