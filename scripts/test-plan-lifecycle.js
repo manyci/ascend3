@@ -152,10 +152,10 @@ async function run() {
   assert.strictEqual(resumed.startDate, '2026-02-06');
   assert.strictEqual(resumed.currentDay, 10);
 
-  process.stdout.write('30-day plan lifecycle tests passed.\\n');
+  process.stdout.write('30-day plan lifecycle tests passed.\n');
 }
 
 run().catch(error => {
-  process.stderr.write((error && error.stack ? error.stack : String(error)) + '\\n');
+  process.stderr.write((error && error.stack ? error.stack : String(error)) + '\n');
   process.exitCode = 1;
 });
