@@ -698,14 +698,26 @@ window.LM = window.LM || {};
         bucket.plans[bucket.activePlanId].status = 'paused';
         bucket.plans[bucket.activePlanId].pausedAt = dateKeyNow();
       }
+      const today = dateKeyNow();
       if (p.pausedAt && /^\d{4}-\d{2}-\d{2}$/.test(String(p.pausedAt)) && p.startDate) {
-        const pausedDays = Math.max(0, diffDays(p.pausedAt, dateKeyNow()));
+        const pausedDays = Math.max(0, diffDays(p.pausedAt, today));
         if (pausedDays > 0) {
           p.startDate = addDays(p.startDate, pausedDays);
           (p.days || []).forEach((day, idx) => {
             day.date = addDays(p.startDate, Math.max(0, Number(day.dayNumber) || (idx + 1)) - 1);
           });
           p.totalPausedDays = (Number(p.totalPausedDays) || 0) + pausedDays;
+        }
+      } else if (p.startDate) {
+        // Legacy paused plans have no pause timestamp. Preserve their former
+        // Day 30 behavior instead of completing them immediately on resume.
+        const durationDays = Math.max(1, Number(p.durationDays) || 30);
+        const elapsedDays = diffDays(p.startDate, today) + 1;
+        if (Number.isFinite(elapsedDays) && elapsedDays > durationDays) {
+          p.startDate = addDays(today, 1 - durationDays);
+          (p.days || []).forEach((day, idx) => {
+            day.date = addDays(p.startDate, Math.max(0, Number(day.dayNumber) || (idx + 1)) - 1);
+          });
         }
       }
       p.pausedAt = null;
