@@ -15,6 +15,7 @@ const {
   mergeActivePlanRevision,
   createPersonalPlanRouter,
 } = require('../../server/personal-plan');
+const { readProviderRouterConfig } = require('../../server/ai-provider-router');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -356,6 +357,16 @@ async function run() {
     assert.strictEqual(VALID_GUIDE_IDS.size, 37);
   });
 
+  await check('Personal-plan timeout override is not truncated by the shared provider router', () => {
+    const cfg = readProviderRouterConfig({
+      timeoutMs: 55000,
+      primaryFallbackTimeoutMs: 35000,
+      cloudflareTimeoutMs: 20000,
+    });
+    assert.strictEqual(cfg.timeoutMs, 55000);
+    assert.strictEqual(cfg.primaryFallbackTimeoutMs, 35000);
+  });
+
   // 3. Backend validateAndNormalizePlan strict isolation & non-uniform & safe linkedExerciseId
   await check('validateAndNormalizePlan strips unauthorized mentors, invalid guides, and preserves non-uniform recovery structure', () => {
     const raw = buildMockRawPlan({
@@ -646,8 +657,13 @@ async function run() {
         isActivePlanRevision: true,
         participatingMentorIds: ['barrett'],
         changeRequest: 'Усилить уход за кожей со следующей недели',
+        preferences: { experienceLevel: 'intermediate', dailyTimeMinutes: 30, personalPreferences: 'Добавить chin-ups и curls' },
       });
       assert.strictEqual(revRes.ok, true);
+      const revisionPrompt = capturedRequests[capturedRequests.length - 1].userPrompt;
+      assert.ok(revisionPrompt.includes('Добавить chin-ups и curls'), 'Revision preferences must reach the model prompt');
+      assert.ok(revisionPrompt.includes('Конкретное действие от barrett'), 'Revision prompt must include existing task descriptions');
+      assert.ok(revisionPrompt.includes('Выполнение основного протокола'), 'Revision prompt must include existing task instructions');
       await LM.PlanViews.handleApproveProposal(revRes.proposal.id);
 
       const updatedActive = LM.PlanStore.getActivePlan();

@@ -779,6 +779,14 @@ window.LM = window.LM || {};
     return out;
   }
 
+  function normalizePlanError(opts, phase) {
+    const next = Object.assign({}, opts || {});
+    if (next.code === 'AI_TIMEOUT' || next.code === 'CLIENT_TIMEOUT') {
+      next.overrideMessage = t(phase === 'revise' ? 'plan.err.reviseFail' : 'plan.err.generateFail');
+    }
+    return normalizeError(next);
+  }
+
   function extractHttpFailureFields(parsedRes) {
     const res = parsedRes.res;
     const json = parsedRes.json;
@@ -2107,17 +2115,17 @@ window.LM = window.LM || {};
         }
 
         const failFields = extractHttpFailureFields(parsedRes);
-        return { ok: false, error: normalizeError(Object.assign({ threadId: tid }, failFields)) };
+        return { ok: false, error: normalizePlanError(Object.assign({ threadId: tid }, failFields), 'generate') };
       } catch (err) {
         const isAbort = err && err.name === 'AbortError';
         return {
           ok: false,
-          error: normalizeError({
+          error: normalizePlanError({
             threadId: tid,
             code: isAbort ? 'CLIENT_TIMEOUT' : 'NETWORK_ERROR',
             status: isAbort ? 504 : 0,
             retryable: true
-          })
+          }, 'generate')
         };
       } finally {
         clearTimeout(timer);
@@ -2199,6 +2207,7 @@ window.LM = window.LM || {};
             isActivePlanRevision: isActivePlanRevision,
             currentDay: curDay,
             changeRequest: changeRequest,
+            preferences: opts.preferences || {},
             basePlan: basePlan,
             images: cleanImages,
             explicitConsent: cleanImages.length > 0 ? true : undefined,
@@ -2235,17 +2244,17 @@ window.LM = window.LM || {};
         }
 
         const failFields = extractHttpFailureFields(parsedRes);
-        return { ok: false, error: normalizeError(Object.assign({ threadId: tid }, failFields)) };
+        return { ok: false, error: normalizePlanError(Object.assign({ threadId: tid }, failFields), 'revise') };
       } catch (err) {
         const isAbort = err && err.name === 'AbortError';
         return {
           ok: false,
-          error: normalizeError({
+          error: normalizePlanError({
             threadId: tid,
             code: isAbort ? 'CLIENT_TIMEOUT' : 'NETWORK_ERROR',
             status: isAbort ? 504 : 0,
             retryable: true
-          })
+          }, 'revise')
         };
       } finally {
         clearTimeout(timer);

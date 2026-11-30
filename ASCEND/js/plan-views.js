@@ -452,6 +452,17 @@ window.LM = window.LM || {};
             '<span>' + E(T('plan.revise.label')) + '</span>' +
             '<textarea class="input plan-goal-in" id="plan-revise-input" rows="4" maxlength="1500" placeholder="' + E(T('plan.revise.placeholder')) + '"></textarea>' +
           '</label>' +
+          '<details class="plan-opt-details">' +
+            '<summary>' + E(T('plan.create.moreDetails')) + '</summary>' +
+            '<div class="plan-opt-grid">' +
+              '<label class="field"><span>' + E(T('plan.pref.experience')) + '</span><select class="input" id="plan-revise-exp"><option value="">' + E(T('plan.pref.any')) + '</option><option value="beginner">' + E(T('plan.pref.expBeginner')) + '</option><option value="intermediate">' + E(T('plan.pref.expIntermediate')) + '</option><option value="advanced">' + E(T('plan.pref.expAdvanced')) + '</option></select></label>' +
+              '<label class="field"><span>' + E(T('plan.pref.dailyTime')) + '</span><select class="input" id="plan-revise-time"><option value="">' + E(T('plan.pref.any')) + '</option><option value="10">10 ' + E(T('plan.minUnit')) + '</option><option value="20">20 ' + E(T('plan.minUnit')) + '</option><option value="30">30 ' + E(T('plan.minUnit')) + '</option><option value="45">45 ' + E(T('plan.minUnit')) + '</option><option value="60">60 ' + E(T('plan.minUnit')) + '</option></select></label>' +
+              '<label class="field"><span>' + E(T('plan.pref.priorities')) + '</span><input class="input" id="plan-revise-prio" maxlength="300"></label>' +
+              '<label class="field"><span>' + E(T('plan.pref.preferences')) + '</span><input class="input" id="plan-revise-prefs" maxlength="300"></label>' +
+              '<label class="field"><span>' + E(T('plan.pref.routine')) + '</span><input class="input" id="plan-revise-routine" maxlength="300"></label>' +
+              '<label class="field"><span>' + E(T('plan.pref.limitations')) + '</span><input class="input" id="plan-revise-limits" maxlength="300"></label>' +
+            '</div>' +
+          '</details>' +
           '<div class="plan-quick-chips" id="plan-rev-chips">' +
             ['plan.revise.chipLighter', 'plan.revise.chipShorter', 'plan.revise.chipMoreCare', 'plan.revise.chipMoreStyle'].map(k =>
               '<button type="button" class="chat-chip" data-chip-txt="' + E(T(k)) + '">' + E(T(k)) + '</button>'
@@ -496,7 +507,15 @@ window.LM = window.LM || {};
             targetPlanId: activePlan ? activePlan.id : null,
             isActivePlanRevision: isActiveRev,
             participatingMentorIds: threadMentors,
-            changeRequest: req
+            changeRequest: req,
+            preferences: {
+              experienceLevel: body.querySelector('#plan-revise-exp').value || '',
+              dailyTimeMinutes: body.querySelector('#plan-revise-time').value ? Number(body.querySelector('#plan-revise-time').value) : null,
+              priorities: body.querySelector('#plan-revise-prio').value.trim(),
+              personalPreferences: body.querySelector('#plan-revise-prefs').value.trim(),
+              currentRoutine: body.querySelector('#plan-revise-routine').value.trim(),
+              limitations: body.querySelector('#plan-revise-limits').value.trim()
+            }
           });
 
           busy = false;
