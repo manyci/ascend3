@@ -445,15 +445,121 @@ internal object AscendStore {
         }
     }
 
+    fun preparePlan(source: JSONObject): String {
+        val plan = JSONObject(source.toString())
+        if (!plan.has("startDate") || plan.optString("startDate").isBlank()) plan.put("startDate", todayKey())
+        plan.put("durationDays", 30)
+        plan.put("currentDay", 1)
+        plan.put("status", "active")
+        val days = plan.optJSONArray("days") ?: JSONArray()
+        for (di in 0 until minOf(30, days.length())) {
+            val day = days.optJSONObject(di) ?: JSONObject()
+            day.put("dayNumber", di + 1)
+            if (!day.has("date")) day.put("date", dayDate(plan.optString("startDate"), di))
+            val tasks = day.optJSONArray("tasks") ?: JSONArray()
+            for (ti in 0 until tasks.length()) {
+                val task = tasks.optJSONObject(ti) ?: JSONObject()
+                if (task.optString("id").isBlank()) task.put("id", "task_" + java.util.UUID.randomUUID().toString().replace("-", ""))
+                if (!task.has("completionStatus")) task.put("completionStatus", "pending")
+                if (!task.has("paidXp")) task.put("paidXp", false)
+                if (!task.has("estimatedDuration")) task.put("estimatedDuration", task.optInt("estimatedDurationMinutes", 5))
+            }
+            day.put("tasks", tasks)
+            day.put("estimatedTotalDuration", (0 until tasks.length()).sumOf { tasks.optJSONObject(it)?.optInt("estimatedDuration", 5) ?: 5 })
+            day.put("completionStatus", "pending")
+            day.put("perfectPaid", false)
+            days.put(di, day)
+        }
+        plan.put("days", days)
+        return plan.toString()
+    }
+
+    private fun dayDate(start: String, offset: Int): String {
+        return try {
+            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            val date = fmt.parse(start) ?: java.util.Date()
+            val calendar = java.util.Calendar.getInstance().apply { time = date; add(java.util.Calendar.DAY_OF_MONTH, offset) }
+            fmt.format(calendar.time)
+        } catch (_: Exception) { start }
+    }
+
     suspend fun savePlan(context: Context, raw: String) {
-        context.ascendDataStore.edit { it[PLAN] = raw }
+        context.ascendDataStore.edit { p ->
+            p[PLAN] = raw
+            p[PLAN_DONE] = emptySet()
+        }
     }
 
     suspend fun togglePlanTask(context: Context, taskId: String) {
         context.ascendDataStore.edit { p ->
+            val plan = try { JSONObject(p[PLAN] ?: "") } catch (_: Exception) { null } ?: return@edit
+            val days = plan.optJSONArray("days") ?: JSONArray()
             val done = (p[PLAN_DONE] ?: emptySet()).toMutableSet()
-            if (!done.add(taskId)) done.remove(taskId)
-            p[PLAN_DONE] = done
+            var changed = false
+            for (di in 0 until days.length()) {
+                val day = days.optJSONObject(di) ?: continue
+                val tasks = day.optJSONArray("tasks") ?: continue
+                for (ti in 0 until tasks.length()) {
+                    val task = tasks.optJSONObject(ti) ?: continue
+                    if (task.optString("id") != taskId) continue
+                    val completing = task.optString("completionStatus") != "completed"
+                    if (completing) {
+                        task.put("completionStatus", "completed")
+                        task.put("completedAt", System.currentTimeMillis())
+                        if (!task.optBoolean("paidXp")) {
+                            task.put("paidXp", true)
+                            awardXp(p, 15, "planTask", task.optString("title", "Plan task"), "plan-task:" + taskId)
+                        }
+                        done.add(taskId)
+                    } else {
+                        task.put("completionStatus", "pending")
+                        task.remove("completedAt")
+                        if (task.optBoolean("paidXp")) {
+                            task.put("paidXp", false)
+                            removeHistoryAndXp(p, "plan-task:" + taskId, 15)
+                        }
+                        done.remove(taskId)
+                    }
+                    val completeCount = (0 until tasks.length()).count { tasks.optJSONObject(it)?.optString("completionStatus") == "completed" }
+                    val dayComplete = tasks.length() > 0 && completeCount == tasks.length()
+                    day.put("completionStatus", when {
+                        dayComplete -> "completed"
+                        completeCount > 0 -> "in_progress"
+                        else -> "pending"
+                    })
+                    if (dayComplete && !day.optBoolean("perfectPaid")) {
+                        day.put("perfectPaid", true)
+                        awardXp(p, 25, "planDay", "Plan day complete", "plan-day:" + day.optInt("dayNumber"))
+                    } else if (!dayComplete && day.optBoolean("perfectPaid")) {
+                        day.put("perfectPaid", false)
+                        removeHistoryAndXp(p, "plan-day:" + day.optInt("dayNumber"), 25)
+                    }
+                    changed = true
+                    break
+                }
+                if (changed) break
+            }
+            if (changed) {
+                p[PLAN] = plan.toString()
+                p[PLAN_DONE] = done
+            }
+        }
+    }
+
+    suspend fun markChatError(context: Context, threadId: String, message: String) {
+        context.ascendDataStore.edit { p ->
+            val root = try { JSONObject(p[CHATS] ?: "{}") } catch (_: Exception) { JSONObject() }
+            val items = root.optJSONArray(threadId) ?: return@edit
+            for (i in items.length() - 1 downTo 0) {
+                val msg = items.optJSONObject(i) ?: continue
+                if (msg.optString("role") == "user" && msg.optString("status") == "sending") {
+                    msg.put("status", "error")
+                    msg.put("error", message.take(400))
+                    break
+                }
+            }
+            root.put(threadId, items)
+            p[CHATS] = root.toString()
         }
     }
 
