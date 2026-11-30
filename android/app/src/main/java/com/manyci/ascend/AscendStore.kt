@@ -718,10 +718,6 @@ internal object AscendStore {
                     } else {
                         task.put("completionStatus", "pending")
                         task.remove("completedAt")
-                        if (task.optBoolean("paidXp")) {
-                            task.put("paidXp", false)
-                            removeHistoryAndXp(p, "plan-task:" + taskId, 15)
-                        }
                         done.remove(taskId)
                     }
                     val completeCount = (0 until tasks.length()).count { tasks.optJSONObject(it)?.optString("completionStatus") == "completed" }
