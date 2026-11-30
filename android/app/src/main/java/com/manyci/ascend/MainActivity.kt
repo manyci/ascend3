@@ -260,7 +260,7 @@ private fun AscendApp() {
                         }.onFailure { notice = it.message ?: "Не удалось создать план" }
                     }
                 },
-                onRevise = { change, mentors, preferences ->
+                onRevise = { change, mentors, addMentors, preferences ->
                     scope.launch {
                         val base = try { org.json.JSONObject(snapshot.planJson) } catch (_: Exception) { null }
                         if (base == null) {
@@ -275,10 +275,11 @@ private fun AscendApp() {
                                 changeRequest = change,
                                 mentors = mentors,
                                 currentDay = currentDay,
-                                preferences = preferences
+                                preferences = preferences,
+                                addMentors = addMentors
                             )
                             result.onSuccess {
-                                AscendStore.savePlanProposal(context, it.toString(), "revise", mentors)
+                                AscendStore.savePlanProposal(context, it.toString(), "revise", mentors, addMentors)
                                 notice = "Предложение изменений готово. Подтверди его, чтобы применить."
                             }.onFailure { notice = it.message ?: "Не удалось обновить план" }
                         }
