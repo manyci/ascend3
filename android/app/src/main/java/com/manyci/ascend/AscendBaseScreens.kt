@@ -244,7 +244,7 @@ internal fun progressionDisplay(xp: Int, mode: String): ProgressionDisplay {
     val nextXp = xpAt(nextTier.minLevel)
     val needed = (nextXp - baseXp).coerceAtLeast(1)
     val into = (safeXp - baseXp).coerceAtLeast(0)
-    val percent = kotlin.math.round(into.toDouble() / needed.toDouble() * 100.0).toInt().coerceIn(0, 100)
+    val percent = kotlin.math.floor(into.toDouble() / needed.toDouble() * 100.0 + 0.5).toInt().coerceIn(0, 100)
     return ProgressionDisplay(
         level = level.level,
         primaryLabel = tier.label,

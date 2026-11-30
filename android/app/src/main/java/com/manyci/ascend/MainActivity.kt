@@ -91,6 +91,12 @@ private fun AscendApp() {
                 }
                 AscendBackup.importBackup(context, raw)
                 AscendStore.ensureToday(context, catalog)
+                val restoredNotificationPrefs = AscendStore.notificationPrefs(context)
+                if (restoredNotificationPrefs.first) {
+                    AscendReminderScheduler.schedule(context, restoredNotificationPrefs.second)
+                } else {
+                    AscendReminderScheduler.cancel(context)
+                }
                 route = "home"
                 notice = "Резервная копия восстановлена"
             } catch (e: Exception) { notice = e.message ?: "Не удалось восстановить резервную копию" }

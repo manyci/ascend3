@@ -163,7 +163,7 @@ internal fun ProfileScreen(
 ) {
     var editing by rememberSaveable(snapshot.nickname) { mutableStateOf(snapshot.nickname) }
     var editMode by rememberSaveable { mutableStateOf(false) }
-    val level = progressLevel(snapshot.xp)
+    val level = progressionDisplay(snapshot.xp, snapshot.progressionMode)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { ScreenTitle("Профиль", "Твои данные ASCEND", trailing = { IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, "Настройки", tint = Orange) } }) }
         item {
@@ -175,7 +175,11 @@ internal fun ProfileScreen(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(snapshot.nickname, color = Paper, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Ascender · уровень " + level.level, color = Muted, fontSize = 11.sp)
+                        Text(
+                            if (level.looksmaxxing) "Ascender · " + level.primaryLabel + " · уровень " + level.level
+                            else "Ascender · уровень " + level.level,
+                            color = Muted, fontSize = 11.sp
+                        )
                     }
                     IconButton(onClick = { editMode = !editMode }) { Icon(Icons.Filled.Edit, null, tint = Orange) }
                 }
