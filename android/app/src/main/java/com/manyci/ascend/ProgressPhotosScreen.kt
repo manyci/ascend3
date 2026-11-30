@@ -93,7 +93,7 @@ internal fun ProgressPhotosScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     AsyncImage(
                         model = ProgressPhotoFiles.file(context, photo.fullName),
-                        contentDescription = "Фото прогресса",
+                        contentDescription = localizedUiText("Фото прогресса"),
                         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(14.dp)),
                         contentScale = ContentScale.Fit
                     )
@@ -105,25 +105,25 @@ internal fun ProgressPhotosScreen(
                 TextButton(onClick = { confirmDelete = photo; detailPhoto = null }) {
                     Icon(Icons.Filled.Delete, null, tint = Color(0xFFF87171))
                     Spacer(Modifier.width(5.dp))
-                    Text("Удалить", color = Color(0xFFF87171))
+                    Text(localizedUiText("Удалить"), color = Color(0xFFF87171))
                 }
             },
-            dismissButton = { TextButton(onClick = { detailPhoto = null }) { Text("Закрыть") } }
+            dismissButton = { TextButton(onClick = { detailPhoto = null }) { Text(localizedUiText("Закрыть")) } }
         )
     }
     if (confirmDelete != null) {
         val photo = confirmDelete!!
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Удалить фотографию?") },
-            text = { Text("Оригинал и миниатюра будут удалены с этого устройства.") },
+            title = { Text(localizedUiText("Удалить фотографию?")) },
+            text = { Text(localizedUiText("Оригинал и миниатюра будут удалены с этого устройства.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = null
                     onDeletePhoto(photo)
-                }) { Text("Удалить", color = Color(0xFFF87171)) }
+                }) { Text(localizedUiText("Удалить"), color = Color(0xFFF87171)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(localizedUiText("Отмена")) } }
         )
     }
 
@@ -136,8 +136,8 @@ internal fun ProgressPhotosScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
                 Column(Modifier.weight(1f)) {
-                    Text("ПРОГРЕСС", color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    Text("Фото прогресса", color = Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("ПРОГРЕСС"), color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("Фото прогресса"), color = Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(photos.size.toString(), color = Muted, fontSize = 12.sp)
             }
@@ -145,9 +145,9 @@ internal fun ProgressPhotosScreen(
         item {
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel("ДО / ПОСЛЕ")
+                    SectionLabel(localizedUiText("ДО / ПОСЛЕ"))
                     Spacer(Modifier.weight(1f))
-                    Text("Локально", color = Muted, fontSize = 10.sp)
+                    Text(localizedUiText("Локально"), color = Muted, fontSize = 10.sp)
                 }
                 if (photos.size < 2) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -196,7 +196,7 @@ internal fun ProgressPhotosScreen(
                     }
                     if (before != null && after != null) {
                         val gap = abs(daysBetween(before.timestamp, after.timestamp))
-                        Text("Между фотографиями: $gap дн.", color = Muted, fontSize = 10.sp)
+                        Text(localizedUiText("Между фотографиями: $gap дн."), color = Muted, fontSize = 10.sp)
                     }
                 }
             }
@@ -204,21 +204,21 @@ internal fun ProgressPhotosScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    SectionLabel("ТВОИ ФОТОГРАФИИ")
-                    Text("Только на этом устройстве", color = Muted, fontSize = 10.sp)
+                    SectionLabel(localizedUiText("ТВОИ ФОТОГРАФИИ"))
+                    Text(localizedUiText("Только на этом устройстве"), color = Muted, fontSize = 10.sp)
                 }
                 TextButton(onClick = { photoCountWhenSaving = snapshot.photos.size; addOpen = true }, enabled = !saving) {
                     Icon(Icons.Filled.Add, null, tint = Orange)
-                    Text("Добавить", color = Orange)
+                    Text(localizedUiText("Добавить"), color = Orange)
                 }
             }
         }
         if (photos.isEmpty()) {
             item {
                 Panel {
-                    Text("Фотоархив пока пуст", color = Paper, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Добавь снимки с меткой «До», «Прогресс» или «После». Они останутся в памяти приложения.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                    AccentButton("Добавить фото", { photoCountWhenSaving = snapshot.photos.size; addOpen = true }, Modifier.fillMaxWidth(), !saving)
+                    Text(localizedUiText("Фотоархив пока пуст"), color = Paper, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(localizedUiText("Добавь снимки с меткой «До», «Прогресс» или «После». Они останутся в памяти приложения."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    AccentButton(localizedUiText("Добавить фото"), { photoCountWhenSaving = snapshot.photos.size; addOpen = true }, Modifier.fillMaxWidth(), !saving)
                 }
             }
         } else {
@@ -236,22 +236,22 @@ internal fun ProgressPhotosScreen(
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(photoLabel(photo.label), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedUiText(photoLabel(photo.label)), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(formatPhotoDate(photo.timestamp), color = Paper, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         if (photo.note.isNotBlank()) Text(photo.note, color = Muted, fontSize = 10.sp, maxLines = 2)
                     }
                     TextButton(onClick = { revealed = revealed + photo.id; detailPhoto = photo }) {
-                        Text("Открыть", color = Orange, fontSize = 10.sp)
+                        Text(localizedUiText("Открыть"), color = Orange, fontSize = 10.sp)
                     }
                 }
                 Divider(color = Line)
             }
             if (photos.size > 11) item {
-                Text("Показаны 11 последних фотографий из " + photos.size, color = Muted, fontSize = 10.sp)
+                Text(localizedUiText("Показаны 11 последних фотографий из ") + photos.size, color = Muted, fontSize = 10.sp)
             }
         }
         item {
-            Text("Фото хранятся локально. Они не отправляются AI-провайдерам при добавлении в архив.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            Text(localizedUiText("Фото хранятся локально. Они не отправляются AI-провайдерам при добавлении в архив."), color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
 }
@@ -264,7 +264,7 @@ private fun ComparePlaceholder(label: String, modifier: Modifier = Modifier) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text("Нет фото", color = Muted, fontSize = 11.sp)
+            Text(localizedUiText("Нет фото"), color = Muted, fontSize = 11.sp)
         }
     }
 }
@@ -278,7 +278,7 @@ private fun ComparePhotoCard(
     modifier: Modifier = Modifier
 ) {
     Column(modifier) {
-        Text(caption, color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(localizedUiText(caption), color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
         if (photo == null) {
             ComparePlaceholder(caption, Modifier.fillMaxWidth())
@@ -307,12 +307,12 @@ private fun PhotoChoiceButton(
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp)) {
-            Text(label, fontSize = 9.sp, maxLines = 1)
+            Text(localizedUiText(label), fontSize = 9.sp, maxLines = 1)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             photos.forEach { photo ->
                 DropdownMenuItem(
-                    text = { Text(photoLabel(photo.label) + " · " + formatPhotoDate(photo.timestamp), fontSize = 10.sp) },
+                    text = { Text(localizedUiText(photoLabel(photo.label)) + " · " + formatPhotoDate(photo.timestamp), fontSize = 10.sp) },
                     onClick = { onSelected(photo.id); expanded = false },
                     trailingIcon = { if (photo.id == selectedId) Text("✓", color = Orange) }
                 )
@@ -334,13 +334,13 @@ private fun AddProgressPhotoDialog(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri = it }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Добавить фото прогресса") },
+        title = { Text(localizedUiText("Добавить фото прогресса")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 if (uri != null) {
                     AsyncImage(
                         model = uri,
-                        contentDescription = "Предпросмотр",
+                        contentDescription = localizedUiText("Предпросмотр"),
                         modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)),
                         contentScale = ContentScale.Crop
                     )
@@ -351,15 +351,15 @@ private fun AddProgressPhotoDialog(
                 ) {
                     Icon(Icons.Filled.Add, null)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (uri == null) "Выбрать фотографию" else "Выбрать другую")
+                    Text(localizedUiText(if (uri == null) "Выбрать фотографию" else "Выбрать другую"))
                 }
-                Text("МЕТКА", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(localizedUiText("МЕТКА"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf("BEFORE" to "До", "PROGRESS" to "Прогресс", "AFTER" to "После").forEach { (id, name) ->
                         FilterChip(
                             selected = label == id,
                             onClick = { label = id },
-                            label = { Text(name, fontSize = 10.sp) }
+                            label = { Text(localizedUiText(name), fontSize = 10.sp) }
                         )
                     }
                 }
@@ -367,11 +367,11 @@ private fun AddProgressPhotoDialog(
                     value = note,
                     onValueChange = { note = it.take(80) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Заметка") },
+                    label = { Text(localizedUiText("Заметка")) },
                     singleLine = true,
                     supportingText = { Text(note.length.toString() + " / 80") }
                 )
-                Text("Фото сохраняется на устройстве и не отправляется AI.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                Text(localizedUiText("Фото сохраняется на устройстве и не отправляется AI."), color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                 if (!saveError.isNullOrBlank()) {
                     Text(saveError, color = Color(0xFFF87171), fontSize = 10.sp, lineHeight = 14.sp)
                 }
@@ -383,10 +383,10 @@ private fun AddProgressPhotoDialog(
                 enabled = uri != null && !saving
             ) {
                 if (saving) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
-                else Text("Сохранить", color = Orange)
+                else Text(localizedUiText("Сохранить"), color = Orange)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(localizedUiText("Отмена")) } }
     )
 }
 
@@ -396,8 +396,11 @@ private fun photoLabel(label: String): String = when (label) {
     else -> "Прогресс"
 }
 
-private fun formatPhotoDate(timestamp: Long): String =
-    SimpleDateFormat("dd MMM yyyy", Locale("ru")).format(Date(timestamp))
+@Composable
+private fun formatPhotoDate(timestamp: Long): String {
+    val locale = if (LocalAscendLanguage.current == "en") Locale.ENGLISH else Locale("ru")
+    return SimpleDateFormat("dd MMM yyyy", locale).format(Date(timestamp))
+}
 
 private fun daysBetween(first: Long, second: Long): Long =
     (second / 86_400_000L) - (first / 86_400_000L)

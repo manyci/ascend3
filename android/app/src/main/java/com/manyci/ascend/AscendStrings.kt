@@ -291,7 +291,39 @@ private val EN_UI_STRINGS = mapOf(
     "Обычно" to "Normal",
     "Часто" to "Frequent",
     "Любое" to "Any",
-    "Любой" to "Any"
+    "Любой" to "Any",
+    "ПРОГРЕСС" to "PROGRESS",
+    "Фото прогресса" to "Progress photos",
+    "Локально" to "Stored locally",
+    "Добавь фотографию, а затем ещё одну, чтобы сравнить изменения." to "Add a photo, then another one to compare your progress.",
+    "Добавь ещё одну фотографию для сравнения." to "Add one more photo to compare.",
+    "Выбрать «до»" to "Choose before",
+    "Выбрать «после»" to "Choose after",
+    "ТВОИ ФОТОГРАФИИ" to "YOUR PHOTOS",
+    "Только на этом устройстве" to "Only on this device",
+    "Добавить" to "Add",
+    "Фотоархив пока пуст" to "Your photo archive is empty",
+    "Добавь снимки с меткой «До», «Прогресс» или «После». Они останутся в памяти приложения." to "Add photos labelled Before, Progress or After. They will stay in the app on this device.",
+    "Добавить фото" to "Add photo",
+    "Показаны 11 последних фотографий из " to "Showing the 11 most recent photos of ",
+    "Фото хранятся локально. Они не отправляются AI-провайдерам при добавлении в архив." to "Photos are stored locally. They are not sent to AI providers when added to your archive.",
+    "Нет фото" to "No photo",
+    "ДО" to "BEFORE",
+    "ПОСЛЕ" to "AFTER",
+    "До" to "Before",
+    "После" to "After",
+    "Прогресс" to "Progress",
+    "Добавить фото прогресса" to "Add progress photo",
+    "Предпросмотр" to "Preview",
+    "Выбрать фотографию" to "Choose photo",
+    "Выбрать другую" to "Choose another",
+    "МЕТКА" to "LABEL",
+    "Заметка" to "Note",
+    "Фото сохраняется на устройстве и не отправляется AI." to "The photo is saved on your device and is not sent to AI.",
+    "Сохранить" to "Save",
+    "Удалить фотографию?" to "Delete photo?",
+    "Оригинал и миниатюра будут удалены с этого устройства." to "The original and thumbnail will be deleted from this device.",
+    "Фото прогресса · " to "Progress photos · "
 )
 
 @Composable
@@ -313,6 +345,8 @@ internal fun localizedUiText(value: String): String {
     Regex("^Выполнено заданий: (\\d+)$").matchEntire(value)?.let { return "Tasks completed: ${it.groupValues[1]}" }
     Regex("^День восстановления · (.*)$").matchEntire(value)?.let { return "Recovery day · ${it.groupValues[1]}" }
     Regex("^(\\d+) дней$").matchEntire(value)?.let { return "${it.groupValues[1]} days" }
+    Regex("^Между фотографиями: (\\d+) дн\\.$").matchEntire(value)?.let { return "Between photos: ${it.groupValues[1]} days" }
+    Regex("^Показаны 11 последних фотографий из (\\d+)$").matchEntire(value)?.let { return "Showing the 11 most recent photos of ${it.groupValues[1]}" }
     if (value.startsWith("ДЕНЬ ")) return value.replaceFirst("ДЕНЬ ", "DAY ")
     if (value.startsWith("ШАГ ")) return value.replaceFirst("ШАГ ", "STEP ")
     if (value.startsWith("Рекорд: ")) return value.replaceFirst("Рекорд: ", "Best: ")
