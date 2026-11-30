@@ -185,6 +185,15 @@ private fun AscendApp() {
             "plan" -> PlanScreen(
                 snapshot = snapshot,
                 goal = planGoal,
+                proposalJson = snapshot.pendingPlanProposalJson,
+                onApproveProposal = { scope.launch {
+                    AscendStore.approvePlanProposal(context)
+                    notice = "Предложение плана принято"
+                } },
+                onDiscardProposal = { scope.launch {
+                    AscendStore.discardPlanProposal(context)
+                    notice = "Предложение отклонено"
+                } },
                 onGoalChange = { planGoal = it },
                 onGenerate = { goal, mentors, preferences ->
                     scope.launch {
@@ -200,9 +209,9 @@ private fun AscendApp() {
                             conversation = history
                         )
                         result.onSuccess {
-                            AscendStore.savePlan(context, AscendStore.preparePlan(it))
+                            AscendStore.savePlanProposal(context, it.toString(), "new")
                             planGoal = ""
-                            notice = "План готов и сохранён на устройстве"
+                            notice = "Черновик плана готов. Проверь его и подтверди активацию."
                         }.onFailure { notice = it.message ?: "Не удалось создать план" }
                     }
                 },
@@ -224,8 +233,8 @@ private fun AscendApp() {
                                 preferences = preferences
                             )
                             result.onSuccess {
-                                AscendStore.savePlan(context, it.toString())
-                                notice = "План обновлён"
+                                AscendStore.savePlanProposal(context, it.toString(), "revise", mentors)
+                                notice = "Предложение изменений готово. Подтверди его, чтобы применить."
                             }.onFailure { notice = it.message ?: "Не удалось обновить план" }
                         }
                     }
