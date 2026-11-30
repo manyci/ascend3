@@ -572,7 +572,9 @@ function mapProviderError(err, options = {}) {
 }
 
 function createAIProviderRouter(options = {}) {
-  const cfg = readProviderRouterConfig(options.config);
+  // Accept route-level config overrides as well as the nested `config` form.
+  // Route factories pass timeout/thinking settings at the top level.
+  const cfg = readProviderRouterConfig(options.config || options);
   const logFallback = typeof options.logFallbackFn === 'function'
     ? options.logFallbackFn
     : (entry) => console.info('[ai:fallback]', JSON.stringify(entry));
