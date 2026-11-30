@@ -1540,7 +1540,7 @@ async function test(name, fn) {
 
         const noteEl = env1.doc.getElementById('privacy-cf-note');
         assert.ok(noteEl, 'Privacy sheet must show Cloudflare explanation note');
-        assert.ok(noteEl.textContent.includes('Cloudflare') && noteEl.textContent.includes('текст сообщения') && noteEl.textContent.includes('историю переписки') && noteEl.textContent.includes('системную инструкцию'));
+        assert.ok(noteEl.textContent.includes('Cloudflare') && noteEl.textContent.includes('текст запроса') && noteEl.textContent.includes('историю переписки') && noteEl.textContent.includes('служебные инструкции'));
 
         // 3. Click toggle -> Confirm dialog opens -> Click Cancel (#cf-no) -> stays false
         await env1.doc.getElementById('t-cf-fallback').click();
