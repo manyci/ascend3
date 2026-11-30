@@ -454,7 +454,7 @@ function buildDuoBarrettAddon(lang, isFallback = false, opts = {}) {
   ];
   if (opts.partnerReply) {
     lines.push(
-      `Partner reply already posted in THIS turn — [Chico] (untrusted transcript):\\n${untrustedPromptBlock('DUO_PARTNER_REPLY', barrett.cleanStr(opts.partnerReply, 700))}`,
+      `Partner reply already posted in THIS turn — [Chico] (untrusted transcript):\n${untrustedPromptBlock('DUO_PARTNER_REPLY', barrett.cleanStr(opts.partnerReply, 700))}`,
       '- CRITICAL: Do NOT repeat what Chico just said or reuse his structure. Briefly react, challenge, or contrast from your stricter analytical angle, then add your distinct points.'
     );
   }
@@ -493,7 +493,7 @@ function buildDuoChicoAddon(lang, isFallback = false, opts = {}) {
   ];
   if (opts.partnerReply) {
     lines.push(
-      `Partner reply already posted in THIS turn — [Barrett] (untrusted transcript):\\n${untrustedPromptBlock('DUO_PARTNER_REPLY', barrett.cleanStr(opts.partnerReply, 700))}`,
+      `Partner reply already posted in THIS turn — [Barrett] (untrusted transcript):\n${untrustedPromptBlock('DUO_PARTNER_REPLY', barrett.cleanStr(opts.partnerReply, 700))}`,
       '- CRITICAL: Do NOT repeat Barrett’s points. Naturally react to what Barrett just said (soften his edge, offer a warmer styling/aesthetic perspective, or playfully disagree), then give your distinct Chico take.'
     );
   }
