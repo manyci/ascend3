@@ -34,6 +34,9 @@ import java.util.Locale
 internal fun PlanScreen(
     snapshot: AppSnapshot,
     goal: String,
+    proposalJson: String,
+    onApproveProposal: () -> Unit,
+    onDiscardProposal: () -> Unit,
     onGoalChange: (String) -> Unit,
     onGenerate: (String, List<String>, JSONObject) -> Unit,
     onRevise: (String, List<String>, JSONObject) -> Unit,
@@ -43,6 +46,9 @@ internal fun PlanScreen(
     onBack: () -> Unit
 ) {
     val plan = remember(snapshot.planJson) { try { JSONObject(snapshot.planJson).takeIf { it.length() > 0 } } catch (_: Exception) { null } }
+    val proposal = remember(proposalJson) { try { JSONObject(proposalJson).takeIf { it.length() > 0 } } catch (_: Exception) { null } }
+    val proposedPlan = proposal?.optJSONObject("plan")
+    val proposalMode = proposal?.optString("mode", "new") ?: "new"
     var experience by rememberSaveable { mutableStateOf("beginner") }
     var dailyMinutes by rememberSaveable { mutableIntStateOf(30) }
     var priorities by rememberSaveable { mutableStateOf("") }
@@ -95,6 +101,28 @@ internal fun PlanScreen(
                 Column(Modifier.weight(1f)) {
                     Text("ТВОЙ ПЛАН", color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                     Text("30 дней развития", color = Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (proposal != null && proposedPlan != null) {
+            item {
+                Panel {
+                    SectionLabel(if (proposalMode == "revise") "ПРЕДЛОЖЕНИЕ ИЗМЕНЕНИЙ" else "НОВЫЙ ЧЕРНОВИК ПЛАНА")
+                    Spacer(Modifier.height(6.dp))
+                    Text(proposedPlan.optString("title", "Персональный план на 30 дней"), color = Paper, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(proposedPlan.optString("description", "План от твоих AI-наставников готов к проверке."), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Spacer(Modifier.height(7.dp))
+                    val mentorList = proposedPlan.optJSONArray("participatingMentorIds") ?: JSONArray()
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        for (i in 0 until mentorList.length()) {
+                            val mentorId = mentorList.optString(i)
+                            Text(mentorId.replaceFirstChar(Char::uppercase), color = mentorColor(mentorId), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    AccentButton("Подтвердить и активировать", onApproveProposal, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(5.dp))
+                    OutlineAction("Отклонить предложение", onDiscardProposal, Modifier.fillMaxWidth())
                 }
             }
         }
