@@ -199,7 +199,8 @@ private fun AscendApp() {
                 existingMessageId = existingMessage?.id,
                 retryTargets = retryTargets,
                 preservedReplies = preservedReplies,
-                cultureMode = snapshot.progressionMode
+                cultureMode = snapshot.progressionMode,
+                mentorSettings = AscendStore.normalizeMentorSettings(snapshot.mentorSettingsJson)
             )
             val error = result.exceptionOrNull()
             if (error != null) {
@@ -308,7 +309,8 @@ private fun AscendApp() {
                 preferredSpeaker = speaker,
                 focus = focus,
                 allowCloudflareFallback = fresh.cloudflareFallback,
-                cultureMode = fresh.progressionMode
+                cultureMode = fresh.progressionMode,
+                mentorSettings = AscendStore.normalizeMentorSettings(fresh.mentorSettingsJson)
             )
             var continueAutonomous = false
             result.getOrNull()?.let { reply ->
@@ -605,6 +607,7 @@ private fun AscendApp() {
                 onSetTheme = { value -> scope.launch { AscendStore.updateSetting(context, "theme", value) } },
                 onSetLanguage = { value -> scope.launch { AscendStore.updateSetting(context, "language", value) } },
                 onSetProgressionMode = { value -> scope.launch { AscendStore.updateSetting(context, "progressionMode", value) } },
+                onSetMentorSetting = { mentor, key, value -> scope.launch { AscendStore.updateMentorSetting(context, mentor, key, value) } },
                 onToggle = { key, value -> scope.launch { AscendStore.updateToggle(context, key, value) } },
                 onSetNotifications = { enabled ->
                     if (!enabled) {

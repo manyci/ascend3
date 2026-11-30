@@ -38,7 +38,8 @@ internal object AscendApi {
         existingMessageId: String? = null,
         retryTargets: List<String>? = null,
         preservedReplies: List<ChatMessage> = emptyList(),
-        cultureMode: String = "standard"
+        cultureMode: String = "standard",
+        mentorSettings: JSONObject = JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON)
     ): Result<List<ChatMessage>> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanText = text.trim().take(1500)
@@ -88,15 +89,14 @@ internal object AscendApi {
                     request.put("allowedTargets", targets)
                     if (!groupName.isNullOrBlank()) request.put("groupName", groupName.take(48))
                 }
-                mentors.forEach { mentor ->
-                    when (mentor) {
-                        "barrett" -> request.put("barrettSettings", JSONObject()
-                            .put("directness", 75).put("humor", 55).put("detail", 65).put("strictness", 70))
-                        "chico" -> request.put("chicoSettings", JSONObject()
-                            .put("sociability", 80).put("humor", 75).put("creativity", 80).put("detail", 60))
-                        "sean" -> request.put("seanSettings", JSONObject()
-                            .put("poise", 80).put("humor", 60).put("styleFocus", 85).put("detail", 65))
-                    }
+                val mentor = mentors.first()
+                when (mentor) {
+                    "barrett" -> request.put("barrettSettings", mentorSettings.optJSONObject("barrett")?.let { JSONObject(it.toString()) }
+                        ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("barrett"))
+                    "chico" -> request.put("chicoSettings", mentorSettings.optJSONObject("chico")?.let { JSONObject(it.toString()) }
+                        ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("chico"))
+                    "sean" -> request.put("seanSettings", mentorSettings.optJSONObject("sean")?.let { JSONObject(it.toString()) }
+                        ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("sean"))
                 }
             }
 
@@ -231,7 +231,8 @@ internal object AscendApi {
         preferredSpeaker: String,
         focus: String,
         allowCloudflareFallback: Boolean,
-        cultureMode: String = "standard"
+        cultureMode: String = "standard",
+        mentorSettings: JSONObject = JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON)
     ): Result<ChatMessage?> = withContext(Dispatchers.IO) {
         runCatching {
             require(mentors.size in 2..3) { "Автономные ответы доступны только для групп." }
@@ -247,12 +248,9 @@ internal object AscendApi {
                 .put("allowCloudflareFallback", allowCloudflareFallback)
             mentors.forEach { mentor ->
                 when (mentor) {
-                    "barrett" -> body.put("barrettSettings", JSONObject()
-                        .put("directness", 75).put("humor", 55).put("detail", 65).put("strictness", 70))
-                    "chico" -> body.put("chicoSettings", JSONObject()
-                        .put("sociability", 80).put("humor", 75).put("creativity", 80).put("detail", 60))
-                    "sean" -> body.put("seanSettings", JSONObject()
-                        .put("poise", 80).put("humor", 60).put("styleFocus", 85).put("detail", 65))
+                    "barrett" -> body.put("barrettSettings", mentorSettings.optJSONObject("barrett")?.let { JSONObject(it.toString()) } ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("barrett"))
+                    "chico" -> body.put("chicoSettings", mentorSettings.optJSONObject("chico")?.let { JSONObject(it.toString()) } ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("chico"))
+                    "sean" -> body.put("seanSettings", mentorSettings.optJSONObject("sean")?.let { JSONObject(it.toString()) } ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("sean"))
                 }
             }
             if (threadId.startsWith("grp_")) {

@@ -128,6 +128,7 @@ internal data class AppSnapshot(
     val theme: String = "dark",
     val language: String = "ru",
     val progressionMode: String = "standard",
+    val mentorSettingsJson: String = DEFAULT_MENTOR_SETTINGS_JSON,
     val grain: Boolean = true,
     val reduceMotion: Boolean = false,
     val blurPhotos: Boolean = true,
@@ -186,6 +187,7 @@ internal val R10_ACHIEVEMENTS = listOf(
 internal val R10_HISTORICAL_ACHIEVEMENTS = setOf("a-g1", "a-g10", "a-cats", "a-photo", "a-fav5")
 
 internal object AscendStore {
+    const val DEFAULT_MENTOR_SETTINGS_JSON = """{"barrett":{"directness":75,"humor":55,"detail":65,"strictness":70},"chico":{"sociability":80,"humor":75,"creativity":80,"detail":60},"sean":{"poise":80,"humor":60,"styleFocus":85,"detail":65}}"""
     private val XP = intPreferencesKey("xp")
     private val NICKNAME = stringPreferencesKey("nickname")
     private val STREAK = intPreferencesKey("streak_current")
@@ -217,6 +219,7 @@ internal object AscendStore {
     private val THEME = stringPreferencesKey("theme")
     private val LANGUAGE = stringPreferencesKey("language")
     private val PROGRESSION_MODE = stringPreferencesKey("progression_mode")
+    private val MENTOR_SETTINGS = stringPreferencesKey("mentor_settings_json")
     private val GRAIN = booleanPreferencesKey("grain")
     private val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
     private val BLUR_PHOTOS = booleanPreferencesKey("blur_photos")
@@ -351,6 +354,7 @@ internal object AscendStore {
             theme = this[THEME] ?: "dark",
             language = this[LANGUAGE] ?: "ru",
             progressionMode = this[PROGRESSION_MODE]?.takeIf { it == "looksmaxxing" } ?: "standard",
+            mentorSettingsJson = normalizeMentorSettings(this[MENTOR_SETTINGS] ?: DEFAULT_MENTOR_SETTINGS_JSON).toString(),
             grain = this[GRAIN] ?: true,
             reduceMotion = this[REDUCE_MOTION] ?: false,
             blurPhotos = this[BLUR_PHOTOS] ?: true,
@@ -795,6 +799,45 @@ internal object AscendStore {
         val ids = try { JSONArray(preferences[DAILY_IDS] ?: "[]") } catch (_: Exception) { JSONArray() }
         val done = preferences[DAILY_DONE] ?: emptySet()
         return (0 until ids.length()).count { ids.optString(it) !in done }
+    }
+
+    fun normalizeMentorSettings(raw: String): JSONObject {
+        val defaults = JSONObject(DEFAULT_MENTOR_SETTINGS_JSON)
+        val incoming = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+        val allowed = mapOf(
+            "barrett" to listOf("directness", "humor", "detail", "strictness"),
+            "chico" to listOf("sociability", "humor", "creativity", "detail"),
+            "sean" to listOf("poise", "humor", "styleFocus", "detail")
+        )
+        allowed.forEach { (mentor, keys) ->
+            val source = incoming.optJSONObject(mentor) ?: JSONObject()
+            val normalized = JSONObject()
+            val base = defaults.getJSONObject(mentor)
+            keys.forEach { key -> normalized.put(key, source.optInt(key, base.optInt(key)).coerceIn(0, 100)) }
+            incoming.put(mentor, normalized)
+        }
+        return incoming
+    }
+
+    fun mentorSettingsFor(raw: String, mentor: String): JSONObject {
+        val all = normalizeMentorSettings(raw)
+        return all.optJSONObject(mentor) ?: JSONObject(DEFAULT_MENTOR_SETTINGS_JSON).optJSONObject(mentor)!!
+    }
+
+    suspend fun updateMentorSetting(context: Context, mentor: String, key: String, value: Int) {
+        val allowed = mapOf(
+            "barrett" to setOf("directness", "humor", "detail", "strictness"),
+            "chico" to setOf("sociability", "humor", "creativity", "detail"),
+            "sean" to setOf("poise", "humor", "styleFocus", "detail")
+        )
+        if (key !in (allowed[mentor] ?: emptySet())) return
+        context.ascendDataStore.edit { p ->
+            val all = normalizeMentorSettings(p[MENTOR_SETTINGS] ?: DEFAULT_MENTOR_SETTINGS_JSON)
+            val item = all.optJSONObject(mentor) ?: JSONObject()
+            item.put(key, value.coerceIn(0, 100))
+            all.put(mentor, item)
+            p[MENTOR_SETTINGS] = all.toString()
+        }
     }
 
     suspend fun updateNickname(context: Context, value: String) {
@@ -1333,7 +1376,8 @@ internal object AscendStore {
         nativePlanProposalJson: String?,
         nativeSharedMemory: Boolean?,
         nativeClientId: String?,
-        nativeAutonomousJson: String? = null
+        nativeAutonomousJson: String? = null,
+        nativeMentorSettingsJson: String? = null
     ) {
         val daily = state.optJSONObject("daily") ?: JSONObject()
         val dailyTasks = daily.optJSONArray("tasks") ?: JSONArray()
@@ -1459,6 +1503,7 @@ internal object AscendStore {
             p[LANGUAGE] = if (language == "en") "en" else "ru"
             p[THEME] = if (appearance.optString("theme", "dark") == "light") "light" else "dark"
             p[PROGRESSION_MODE] = importedProgressionMode
+            p[MENTOR_SETTINGS] = normalizeMentorSettings(nativeMentorSettingsJson ?: DEFAULT_MENTOR_SETTINGS_JSON).toString()
             p[GRAIN] = appearance.optBoolean("grain", true)
             p[REDUCE_MOTION] = appearance.optBoolean("reduceMotion", false)
             p[BLUR_PHOTOS] = privacy.optBoolean("blurPhotos", true)

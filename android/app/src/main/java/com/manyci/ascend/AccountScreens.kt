@@ -234,6 +234,7 @@ internal fun SettingsScreen(
     onSetTheme: (String) -> Unit,
     onSetLanguage: (String) -> Unit,
     onSetProgressionMode: (String) -> Unit,
+    onSetMentorSetting: (String, String, Int) -> Unit,
     onToggle: (String, Boolean) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
     onSetNotificationTime: (String) -> Unit,
@@ -327,6 +328,36 @@ internal fun SettingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = snapshot.language == "ru", onClick = { onSetLanguage("ru") }, label = { Text("Русский") })
                     FilterChip(selected = snapshot.language == "en", onClick = { onSetLanguage("en") }, label = { Text("English") })
+                }
+            }
+        }
+        item {
+            Panel {
+                SectionLabel("НАСТРОЙКИ НАСТАВНИКОВ")
+                Text("Настрой характер и подачу каждого AI-наставника. Значения отправляются вместе с сообщениями.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                val mentorControls = listOf(
+                    Triple("barrett", "Barrett", listOf("directness" to "Прямота", "humor" to "Юмор", "detail" to "Детальность", "strictness" to "Строгость")),
+                    Triple("chico", "Chico", listOf("sociability" to "Общительность", "humor" to "Юмор", "creativity" to "Креативность", "detail" to "Детальность")),
+                    Triple("sean", "Sean", listOf("poise" to "Сдержанность", "humor" to "Юмор", "styleFocus" to "Фокус на стиле", "detail" to "Детальность"))
+                )
+                mentorControls.forEach { (id, name, controls) ->
+                    HorizontalDivider(color = Line.copy(alpha = 0.6f))
+                    Text(name, color = Orange, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    controls.forEach { (key, label) ->
+                        val value = AscendStore.mentorSettingsFor(snapshot.mentorSettingsJson, id).optInt(key)
+                        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, color = Paper, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                Text("$value / 100", color = Muted, fontSize = 10.sp)
+                            }
+                            Slider(
+                                value = value.toFloat(),
+                                onValueChange = { onSetMentorSetting(id, key, it.toInt().coerceIn(0, 100)) },
+                                valueRange = 0f..100f,
+                                steps = 19
+                            )
+                        }
+                    }
                 }
             }
         }

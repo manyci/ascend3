@@ -87,6 +87,7 @@ internal object AscendBackup {
             .put("nativePlanProposalJson", snapshot.pendingPlanProposalJson)
             .put("nativeSharedMemory", snapshot.sharedMemory).put("nativeClientId", snapshot.clientId)
             .put("nativeAutonomous", JSONObject(snapshot.autonomousJson))
+            .put("nativeMentorSettings", AscendStore.normalizeMentorSettings(snapshot.mentorSettingsJson))
             .toString(2)
     }
 
@@ -136,7 +137,8 @@ internal object AscendBackup {
                 done, root.optString("nativePlanProposalJson").takeIf(String::isNotBlank),
                 if (root.has("nativeSharedMemory")) root.optBoolean("nativeSharedMemory") else null,
                 root.optString("nativeClientId").takeIf(String::isNotBlank),
-                root.optJSONObject("nativeAutonomous")?.toString()
+                root.optJSONObject("nativeAutonomous")?.toString(),
+                root.optJSONObject("nativeMentorSettings")?.toString()
             )
             staged.swap.commit()
         } catch (e: Exception) {
