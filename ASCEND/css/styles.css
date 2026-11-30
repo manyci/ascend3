@@ -3038,6 +3038,9 @@ noscript { display: block; padding: 30px; font: 700 20px var(--display); }
 .plan-cal-tile.is-recovery {
   border-style: dashed; border-color: var(--line-strong); opacity: .88;
 }
+.plan-cal-tile.is-incomplete {
+  border-style: dashed; border-color: var(--dim); opacity: .72;
+}
 .plan-cal-tile.is-selected {
   outline: 2px solid var(--fg); outline-offset: 1px;
 }
