@@ -132,6 +132,7 @@ internal object AscendStore {
     private val DAILY_IDS = stringPreferencesKey("daily_ids_json")
     private val DAILY_DONE = stringSetPreferencesKey("daily_done")
     private val PERFECT_PAID = booleanPreferencesKey("perfect_paid")
+    private val DAILY_STREAK_BEFORE = stringPreferencesKey("daily_streak_before_json")
     private val STUDIED = stringSetPreferencesKey("studied_guides")
     private val FAVORITES = stringSetPreferencesKey("favorite_guides")
     private val HISTORY = stringPreferencesKey("progress_history_json")
@@ -379,12 +380,17 @@ internal object AscendStore {
                 val ids = JSONArray()
                 guide?.let { ids.put("guide:" + it.id) }
                 habits.forEach { ids.put(it.id) }
+                val last = p[LAST_STREAK_DATE]
+                if (last != null && daysBetween(last, today) > 1) p[STREAK] = 0
+                p[DAILY_STREAK_BEFORE] = JSONObject()
+                    .put("current", p[STREAK] ?: 0)
+                    .put("best", p[BEST_STREAK] ?: 0)
+                    .put("lastDate", p[LAST_STREAK_DATE] ?: JSONObject.NULL)
+                    .toString()
                 p[DAILY_DATE] = today
                 p[DAILY_IDS] = ids.toString()
                 p[DAILY_DONE] = emptySet()
                 p[PERFECT_PAID] = false
-                val last = p[LAST_STREAK_DATE]
-                if (last != null && daysBetween(last, today) > 1) p[STREAK] = 0
             }
         }
     }
@@ -410,6 +416,7 @@ internal object AscendStore {
                 }
             }
             p[DAILY_DONE] = done
+            if (!completing) restoreStreakIfNoXpToday(p)
             val allIds = try {
                 val a = JSONArray(p[DAILY_IDS] ?: "[]")
                 (0 until a.length()).map { a.optString(it) }
@@ -457,6 +464,7 @@ internal object AscendStore {
 
     private fun awardXp(p: androidx.datastore.preferences.core.MutablePreferences, xp: Int, type: String, title: String, ref: String) {
         if (xp <= 0) return
+        updateStreak(p)
         p[XP] = (p[XP] ?: 0) + xp
         addHistory(p, ref, title, type, xp)
     }
@@ -495,12 +503,40 @@ internal object AscendStore {
 
     private fun updateStreak(p: androidx.datastore.preferences.core.MutablePreferences) {
         val today = todayKey()
+        if (p[DAILY_STREAK_BEFORE].isNullOrBlank()) {
+            p[DAILY_STREAK_BEFORE] = JSONObject()
+                .put("current", p[STREAK] ?: 0)
+                .put("best", p[BEST_STREAK] ?: 0)
+                .put("lastDate", p[LAST_STREAK_DATE] ?: JSONObject.NULL)
+                .toString()
+        }
         if (p[LAST_STREAK_DATE] == today) return
         val last = p[LAST_STREAK_DATE]
         val next = if (last != null && daysBetween(last, today) == 1) (p[STREAK] ?: 0) + 1 else 1
         p[STREAK] = next
         p[BEST_STREAK] = maxOf(p[BEST_STREAK] ?: 0, next)
         p[LAST_STREAK_DATE] = today
+    }
+
+    private fun restoreStreakIfNoXpToday(p: androidx.datastore.preferences.core.MutablePreferences) {
+        val today = todayKey()
+        if (p[LAST_STREAK_DATE] != today) return
+        val hasRemainingTodayXp = parseHistory(p[HISTORY] ?: "[]").any {
+            it.date == today && it.xp > 0
+        }
+        if (hasRemainingTodayXp) return
+        val before = try { JSONObject(p[DAILY_STREAK_BEFORE] ?: return) } catch (_: Exception) { return }
+        val previousCurrent = before.optInt("current", 0).coerceAtLeast(0)
+        val previousBest = before.optInt("best", 0).coerceAtLeast(0)
+        p[STREAK] = previousCurrent
+        p[BEST_STREAK] = maxOf(previousCurrent, previousBest)
+        val previousDate = before.opt("lastDate")
+        if (previousDate == null || previousDate == JSONObject.NULL || previousDate.toString().isBlank()) {
+            p.remove(LAST_STREAK_DATE)
+        } else {
+            p[LAST_STREAK_DATE] = previousDate.toString()
+        }
+        p.remove(DAILY_STREAK_BEFORE)
     }
 
     private fun daysBetween(a: String, b: String): Int {
