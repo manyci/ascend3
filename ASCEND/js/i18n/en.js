@@ -101,7 +101,7 @@ LM.Dict.en = {
   'err.storage': 'This browser cannot store data right now.',
 
   'erase.title': 'Erase data from this device?',
-  'erase.text': 'This removes progress, settings, favorites, photos, and automatic backups from this device. It does not delete the server-side copy of personal plans. This cannot be undone.',
+  'erase.text': 'This removes progress, settings, favorites, photos, personal plans, and automatic backups from this device. Plan state is no longer synced to the ASCEND server; this action cannot erase prompts or photos previously sent to AI providers. This cannot be undone.',
   'erase.ok': 'Erase from device',
   'erase.done': 'LOCAL DATA ERASED',
 
@@ -311,7 +311,7 @@ LM.Dict.en = {
   'profile.statGuides': 'Guides studied',
   'profile.statPhotos': 'Progress photos',
   'profile.statStarted': 'Started',
-  'profile.privacyNote': 'Progress and photos are stored locally. Personal plans sync with ASCEND; AI requests are processed by external providers. Hashed browser/IP counters enforce AI limits. See Privacy in Settings for details.',
+  'profile.privacyNote': 'Progress, personal plans, and photos are stored locally. AI request text and consented photos are sent through the ASCEND server to external AI providers for processing. Hashed browser/IP counters enforce AI limits. See Privacy in Settings for details.',
 
   'settings.title': 'Settings',
   'settings.appearance': 'Appearance',
@@ -377,7 +377,7 @@ LM.Dict.en = {
   'sheet.privacyMemoryClearText': 'The saved summary of your context will be removed from this device. Your chat message history will remain intact.',
   'sheet.privacyMemoryClearOk': 'Clear',
   'sheet.privacyMemoryCleared': 'Barrett memory cleared',
-  'sheet.privacyList': '• Core progress, settings, and progress photos are stored in the browser on this device.<br>• Personal plans and plan proposals are also sent to the ASCEND server for state synchronization. Erasing data on this device does not delete the server-side plan copy.<br>• Chat messages, conversation history, and context included with a request are processed by the ASCEND server and Google Gemini. Photos attached after separate consent are also sent through the ASCEND server to Gemini; ASCEND does not add the image files to in-app history or backups.<br>• When the backup provider is enabled, Cloudflare may receive supported text-only requests if Gemini is unavailable. Images are never sent to Cloudflare.<br>• No account or registration is required.<br>• To prevent abuse, ASCEND tracks AI credits using hashed browser identifiers and IP addresses. Counters are stored in Upstash Redis and automatically expire (within 3 days); chat text and photos are not stored there.',
+  'sheet.privacyList': '• Core progress, settings, personal plans, plan proposals, and progress photos are stored in the browser on this device.<br>• When a plan is created or revised, goal, preference, and revision-request text is sent through the ASCEND server to Google Gemini for processing. Saved plan state is not synced to the ASCEND server.<br>• Chat messages, conversation history, and context included with a request are processed by the ASCEND server and Google Gemini. Photos attached after separate consent are also sent through the ASCEND server to Gemini; ASCEND does not add the image files to in-app history or backups.<br>• When the backup provider is enabled, Cloudflare may receive supported text-only requests if Gemini is unavailable. Images are never sent to Cloudflare.<br>• No account or registration is required.<br>• To prevent abuse, ASCEND tracks AI credits using hashed browser identifiers and IP addresses. Counters are stored in Upstash Redis and automatically expire (within 3 days); chat text and photos are not stored there.',
   'sheet.aboutVer': 'Version {ver}',
   'sheet.aboutDesc': 'A gamified companion for grooming, skincare, fitness and habits. Earn XP for real actions, never for how you look.',
   'sheet.aboutMed': 'Information in guides is educational and not medical advice. Talk to a doctor or dermatologist before starting treatments. If thoughts about your appearance cause distress, talk to a professional.',

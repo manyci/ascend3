@@ -7,9 +7,13 @@
 const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
-const path = require('path');
 const { createAIBudgetMiddleware } = require('./ai-budget');
 const { untrustedPromptBlock } = require('./prompt-security');
+
+// Best-effort cleanup of temporary plan-state files created by the retired sync endpoint.
+try {
+  fs.rmSync('/tmp/ascend-plan-states', { recursive: true, force: true });
+} catch {}
 const {
   DEFAULT_GEMINI_MODEL,
   getGeminiApiKey,
@@ -764,16 +768,6 @@ function mergeActivePlanRevision({
   };
 }
 
-function getTempStateDir() {
-  const dir = path.join('/tmp', 'ascend-plan-states');
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-    return dir;
-  } catch {
-    return null;
-  }
-}
-
 function createPersonalPlanRouter(options = {}) {
   const router = express.Router();
   const cfg = readConfig(options);
@@ -795,9 +789,6 @@ function createPersonalPlanRouter(options = {}) {
   const inFlightClients = new Set();
   const lastClientReqAt = new Map();
   let dailyBucket = { day: new Date().toISOString().slice(0, 10), count: 0 };
-
-  // Lightweight optional client-scoped plan sync store (LRU bounded + /tmp fallback)
-  const memStates = new Map();
 
   function touchBucket(map, key, limit) {
     const now = Date.now();
@@ -1150,51 +1141,6 @@ function createPersonalPlanRouter(options = {}) {
     } finally {
       inFlightClients.delete(clientId);
     }
-  });
-
-  router.get('/state', (req, res) => {
-    const clientId = sanitizeClientId(req);
-    if (!clientId) {
-      return res.status(400).json({ ok: false, error: { code: 'INVALID_CLIENT_ID' } });
-    }
-    if (memStates.has(clientId)) {
-      return res.json({ ok: true, data: memStates.get(clientId) });
-    }
-    const dir = getTempStateDir();
-    if (dir) {
-      const fp = path.join(dir, `${clientId}.json`);
-      try {
-        if (fs.existsSync(fp)) {
-          const raw = JSON.parse(fs.readFileSync(fp, 'utf8'));
-          memStates.set(clientId, raw);
-          return res.json({ ok: true, data: raw });
-        }
-      } catch {}
-    }
-    return res.json({ ok: true, data: null });
-  });
-
-  router.put('/state', (req, res) => {
-    const clientId = sanitizeClientId(req);
-    if (!clientId) {
-      return res.status(400).json({ ok: false, error: { code: 'INVALID_CLIENT_ID' } });
-    }
-    const payload = req.body && req.body.state && typeof req.body.state === 'object' ? req.body.state : null;
-    if (!payload) {
-      return res.status(400).json({ ok: false, error: { code: 'INVALID_PAYLOAD' } });
-    }
-    memStates.set(clientId, payload);
-    if (memStates.size > 200) {
-      const firstKey = memStates.keys().next().value;
-      memStates.delete(firstKey);
-    }
-    const dir = getTempStateDir();
-    if (dir) {
-      try {
-        fs.writeFileSync(path.join(dir, `${clientId}.json`), JSON.stringify(payload));
-      } catch {}
-    }
-    return res.json({ ok: true });
   });
 
   return router;
