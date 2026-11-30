@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -98,6 +99,8 @@ private val TASKS_DONE_KEY = stringSetPreferencesKey("completed_tasks")
 private val TASK_DATE_KEY = stringPreferencesKey("task_date")
 private val NICKNAME_KEY = stringPreferencesKey("nickname")
 private val CLIENT_ID_KEY = stringPreferencesKey("client_id")
+private val PLAN_JSON_KEY = stringPreferencesKey("personal_plan_json")
+private val PLAN_COMPLETED_TASKS_KEY = stringSetPreferencesKey("personal_plan_completed_tasks")
 
 private val Ink = Color(0xFF070709)
 private val SurfaceOne = Color(0xFF111114)
@@ -144,10 +147,36 @@ private data class Catalog(
 )
 
 private enum class MainTab(val label: String) {
-    HOME("Главная"), GUIDES("Гайды"), CHAT("Чат"), PROGRESS("Прогресс"), PROFILE("Профиль")
+    HOME("Главная"), PLAN("План"), GUIDES("Гайды"), CHAT("Чат"), PROGRESS("Прогресс"), PROFILE("Профиль")
 }
 
+
 private data class ChatMessage(val role: String, val text: String)
+
+private data class NativePlanTask(
+    val id: String,
+    val title: String,
+    val description: String,
+    val instructions: String,
+    val mentorId: String,
+    val durationMinutes: Int
+)
+
+private data class NativePlanDay(
+    val dayNumber: Int,
+    val title: String,
+    val description: String,
+    val isRecovery: Boolean,
+    val tasks: List<NativePlanTask>
+)
+
+private data class NativePlan(
+    val title: String,
+    val description: String,
+    val mainObjectives: List<String>,
+    val focusAreas: List<String>,
+    val days: List<NativePlanDay>
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -226,6 +255,10 @@ private fun AscendApp(catalog: Catalog) {
             nickname = prefs[NICKNAME_KEY] ?: "Ascender"
         )
     }.collectAsState(initial = ProgressSnapshot())
+    val planState by context.ascendDataStore.data.map { prefs ->
+        (prefs[PLAN_JSON_KEY] ?: "") to (prefs[PLAN_COMPLETED_TASKS_KEY] ?: emptySet<String>())
+    }.collectAsState(initial = "" to emptySet())
+    val nativePlan = remember(planState.first) { parseNativePlan(planState.first) }
 
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     var clientId by remember { mutableStateOf("") }
@@ -271,6 +304,7 @@ private fun AscendApp(catalog: Catalog) {
                 MainTab.entries.forEach { tab ->
                     val icon = when (tab) {
                         MainTab.HOME -> Icons.Filled.Home
+                        MainTab.PLAN -> Icons.Filled.Check
                         MainTab.GUIDES -> Icons.Filled.MenuBook
                         MainTab.CHAT -> Icons.Outlined.ChatBubbleOutline
                         MainTab.PROGRESS -> Icons.Filled.Timeline
@@ -314,6 +348,28 @@ private fun AscendApp(catalog: Catalog) {
                         }
                     },
                     onOpenGuides = { selectedTab = MainTab.GUIDES.name }
+                )
+                MainTab.PLAN -> PlanScreen(
+                    clientId = clientId,
+                    savedPlan = nativePlan,
+                    completedTaskIds = planState.second,
+                    onSavePlan = { rawPlan ->
+                        scope.launch {
+                            context.ascendDataStore.edit { prefs ->
+                                prefs[PLAN_JSON_KEY] = rawPlan
+                                prefs[PLAN_COMPLETED_TASKS_KEY] = emptySet()
+                            }
+                        }
+                    },
+                    onToggleTask = { taskId ->
+                        scope.launch {
+                            context.ascendDataStore.edit { prefs ->
+                                val completed = (prefs[PLAN_COMPLETED_TASKS_KEY] ?: emptySet()).toMutableSet()
+                                if (!completed.add(taskId)) completed.remove(taskId)
+                                prefs[PLAN_COMPLETED_TASKS_KEY] = completed
+                            }
+                        }
+                    }
                 )
                 MainTab.GUIDES -> {
                     val selected = catalog.guides.firstOrNull { it.id == selectedGuideId }
@@ -666,6 +722,320 @@ private suspend fun askBarrett(message: String, history: List<ChatMessage>, clie
             json.getJSONObject("data").getString("reply")
         } finally {
             connection.disconnect()
+        }
+    }
+}
+
+
+private fun parseNativePlan(raw: String): NativePlan? {
+    if (raw.isBlank()) return null
+    return try {
+        val root = JSONObject(raw)
+        val daysJson = root.optJSONArray("days") ?: return null
+        if (daysJson.length() != 30) return null
+        val days = (0 until daysJson.length()).map { dayIndex ->
+            val day = daysJson.getJSONObject(dayIndex)
+            val dayNumber = day.optInt("dayNumber", dayIndex + 1)
+            val taskJson = day.optJSONArray("tasks") ?: JSONArray()
+            val tasks = (0 until taskJson.length()).map { taskIndex ->
+                val task = taskJson.getJSONObject(taskIndex)
+                NativePlanTask(
+                    id = "day-" + dayNumber + "-task-" + (taskIndex + 1),
+                    title = task.optString("title", "Задание"),
+                    description = task.optString("description"),
+                    instructions = task.optString("instructions"),
+                    mentorId = task.optString("mentorId", "barrett"),
+                    durationMinutes = task.optInt("estimatedDurationMinutes", 5).coerceAtLeast(1)
+                )
+            }
+            NativePlanDay(
+                dayNumber = dayNumber,
+                title = day.optString("title", "День " + dayNumber),
+                description = day.optString("description"),
+                isRecovery = day.optBoolean("isRecovery"),
+                tasks = tasks
+            )
+        }
+        NativePlan(
+            title = root.optString("title", "Персональный план ASCEND"),
+            description = root.optString("description"),
+            mainObjectives = root.optJSONArray("mainObjectives").asStringList(),
+            focusAreas = root.optJSONArray("focusAreas").asStringList(),
+            days = days
+        )
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private suspend fun generateNativePlan(
+    clientId: String,
+    goalDescription: String,
+    experienceLevel: String,
+    dailyMinutes: Int,
+    mentors: Set<String>
+): Result<String> = withContext(Dispatchers.IO) {
+    runCatching {
+        val connection = (URL("https://ascend3-five.vercel.app/api/plan/generate").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 120000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("x-ascend-client", clientId)
+        }
+        try {
+            val mentorArray = JSONArray()
+            mentors.forEach { mentorArray.put(it) }
+            val preferences = JSONObject()
+                .put("experienceLevel", experienceLevel)
+                .put("dailyTimeMinutes", dailyMinutes.coerceIn(5, 240))
+                .put("preferences", "")
+                .put("currentRoutine", "")
+                .put("limitations", "")
+                .put("priorities", goalDescription.take(500))
+            val body = JSONObject()
+                .put("clientId", clientId)
+                .put("lang", "ru")
+                .put("cultureMode", "standard")
+                .put("participatingMentorIds", mentorArray)
+                .put("goalDescription", goalDescription.take(2500))
+                .put("preferences", preferences)
+                .put("images", JSONArray())
+                .put("conversationContext", JSONArray())
+                .put("mode", "new")
+                .put("allowCloudflareFallback", false)
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val response = JSONObject(raw)
+            if (status !in 200..299 || !response.optBoolean("ok")) {
+                val apiError = response.optJSONObject("error")
+                val message = apiError?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: "Сервер ASCEND вернул ошибку HTTP " + status + "."
+                throw IllegalStateException(message)
+            }
+            val plan = response.optJSONObject("data")?.optJSONObject("plan")
+                ?: throw IllegalStateException("Сервер не вернул персональный план.")
+            if (plan.optJSONArray("days")?.length() != 30) {
+                throw IllegalStateException("Сервер вернул неполный план. Попробуй ещё раз.")
+            }
+            plan.toString()
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
+
+@Composable
+private fun PlanScreen(
+    clientId: String,
+    savedPlan: NativePlan?,
+    completedTaskIds: Set<String>,
+    onSavePlan: (String) -> Unit,
+    onToggleTask: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var goal by rememberSaveable { mutableStateOf("") }
+    var experience by rememberSaveable { mutableStateOf("beginner") }
+    var dailyMinutes by rememberSaveable { mutableStateOf("30") }
+    var mentors by remember { mutableStateOf(setOf("barrett")) }
+    var generating by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var expandedDay by rememberSaveable { mutableStateOf(1) }
+    var confirmReplace by rememberSaveable { mutableStateOf(false) }
+
+    fun beginGeneration() {
+        if (goal.trim().length < 3) {
+            error = "Опиши цель хотя бы в нескольких словах."
+            return
+        }
+        if (mentors.isEmpty()) {
+            error = "Выбери хотя бы одного наставника."
+            return
+        }
+        val minutes = dailyMinutes.toIntOrNull()?.coerceIn(5, 240) ?: 30
+        generating = true
+        error = null
+        scope.launch {
+            val result = generateNativePlan(clientId, goal.trim(), experience, minutes, mentors)
+            if (result.isSuccess) {
+                onSavePlan(result.getOrThrow())
+                expandedDay = 1
+            } else {
+                error = result.exceptionOrNull()?.message ?: "Не удалось создать план."
+            }
+            generating = false
+        }
+    }
+
+    if (confirmReplace) {
+        AlertDialog(
+            onDismissRequest = { confirmReplace = false },
+            title = { Text("Заменить текущий план?") },
+            text = { Text("Новый план заменит сохранённый план на этом устройстве.") },
+            confirmButton = {
+                TextButton(onClick = { confirmReplace = false; beginGeneration() }) {
+                    Text("Создать новый")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReplace = false }) {
+                    Text("Отмена")
+                }
+            }
+        )
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        ScreenTitle("Твой 30-дневный план", "Персональная программа от AI-наставников")
+        Spacer(Modifier.height(16.dp))
+        Panel {
+            Text("ТВОЯ ЦЕЛЬ", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Spacer(Modifier.height(7.dp))
+            OutlinedTextField(
+                value = goal,
+                onValueChange = { goal = it.take(2500); error = null },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Например: улучшить осанку, уход за кожей и ежедневную дисциплину") },
+                maxLines = 4
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("УРОВЕНЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("beginner" to "Начинающий", "intermediate" to "Средний", "advanced" to "Продвинутый").forEach { option ->
+                    Button(
+                        onClick = { experience = option.first },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (experience == option.first) Orange else SurfaceTwo,
+                            contentColor = if (experience == option.first) Ink else Paper
+                        )
+                    ) {
+                        Text(option.second, fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = dailyMinutes,
+                onValueChange = { dailyMinutes = it.filter(Char::isDigit).take(3) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Сколько минут в день?") },
+                singleLine = true
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("НАСТАВНИКИ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("barrett" to "Barrett", "chico" to "Chico", "sean" to "Sean").forEach { option ->
+                    val selected = option.first in mentors
+                    Button(
+                        onClick = {
+                            mentors = if (selected && mentors.size > 1) mentors - option.first else mentors + option.first
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selected) Orange else SurfaceTwo,
+                            contentColor = if (selected) Ink else Paper
+                        )
+                    ) {
+                        Text(option.second, fontSize = 11.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Запрос отправляется на защищённый сервер ASCEND. Создание плана расходует AI-кредиты.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = { if (savedPlan == null) beginGeneration() else confirmReplace = true },
+            enabled = !generating && clientId.isNotBlank() && goal.trim().length >= 3,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = Ink),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            if (generating) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Ink, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("Составляем твой план…", fontWeight = FontWeight.Bold)
+            } else {
+                Text(if (savedPlan == null) "Создать 30-дневный план" else "Создать новый план", fontWeight = FontWeight.Bold)
+            }
+        }
+        error?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = Color(0xFFF87171), fontSize = 12.sp)
+        }
+
+        if (savedPlan != null) {
+            Spacer(Modifier.height(20.dp))
+            val totalTasks = savedPlan.days.sumOf { it.tasks.size }
+            val doneTasks = savedPlan.days.sumOf { day -> day.tasks.count { it.id in completedTaskIds } }
+            val percent = if (totalTasks == 0) 0 else (doneTasks * 100 / totalTasks)
+            Panel {
+                Text(savedPlan.title, color = Paper, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(5.dp))
+                Text(savedPlan.description, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                Spacer(Modifier.height(10.dp))
+                Text("Выполнено " + doneTasks + " из " + totalTasks + " заданий • " + percent + "%", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                savedPlan.mainObjectives.take(4).forEach { objective ->
+                    Text("• " + objective, color = Paper, fontSize = 12.sp)
+                }
+                if (savedPlan.focusAreas.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("Фокус: " + savedPlan.focusAreas.joinToString(", "), color = Muted, fontSize = 11.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("ПРОГРАММА НА 30 ДНЕЙ", color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            savedPlan.days.forEach { day ->
+                Spacer(Modifier.height(8.dp))
+                val dayDone = day.tasks.count { it.id in completedTaskIds }
+                Panel(modifier = Modifier.clickable {
+                    expandedDay = if (expandedDay == day.dayNumber) 0 else day.dayNumber
+                }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("ДЕНЬ " + day.dayNumber + " • " + day.title, color = Paper, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(day.description, color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(dayDone.toString() + "/" + day.tasks.size, color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (expandedDay == day.dayNumber) {
+                    if (day.isRecovery && day.tasks.isEmpty()) {
+                        Text("День восстановления", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 12.dp, top = 7.dp))
+                    }
+                    day.tasks.forEach { task ->
+                        val done = task.id in completedTaskIds
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onToggleTask(task.id) }.padding(start = 10.dp, end = 5.dp, top = 9.dp, bottom = 9.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Text(if (done) "✓" else "○", color = if (done) Green else Muted, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(task.title, color = if (done) Muted else Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(task.description, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                                if (task.instructions.isNotBlank()) {
+                                    Text(task.instructions, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                                }
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Text(task.durationMinutes.toString() + " мин", color = Muted, fontSize = 10.sp)
+                        }
+                        HorizontalDivider(color = Line)
+                    }
+                }
+            }
+        } else {
+            Spacer(Modifier.height(14.dp))
+            Panel {
+                Text("Пока нет активного плана", color = Paper, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Опиши цель, выбери наставников и время на день. ASCEND создаст программу из 30 последовательных дней.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            }
         }
     }
 }
