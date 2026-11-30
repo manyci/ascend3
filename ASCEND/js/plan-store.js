@@ -696,7 +696,19 @@ window.LM = window.LM || {};
       if (!p || p.status === 'cancelled') return false;
       if (bucket.activePlanId && bucket.activePlanId !== planId && bucket.plans[bucket.activePlanId]) {
         bucket.plans[bucket.activePlanId].status = 'paused';
+        bucket.plans[bucket.activePlanId].pausedAt = dateKeyNow();
       }
+      if (p.pausedAt && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(p.pausedAt)) && p.startDate) {
+        const pausedDays = Math.max(0, diffDays(p.pausedAt, dateKeyNow()));
+        if (pausedDays > 0) {
+          p.startDate = addDays(p.startDate, pausedDays);
+          (p.days || []).forEach((day, idx) => {
+            day.date = addDays(p.startDate, Math.max(0, Number(day.dayNumber) || (idx + 1)) - 1);
+          });
+          p.totalPausedDays = (Number(p.totalPausedDays) || 0) + pausedDays;
+        }
+      }
+      p.pausedAt = null;
       p.status = 'active';
       bucket.activePlanId = planId;
       persist();
