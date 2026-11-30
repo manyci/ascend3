@@ -757,10 +757,11 @@ window.LM = window.LM || {};
         const isCurrent = d.dayNumber === stats.currentDayNumber && plan.status === 'active';
         const isDone = d.completionStatus === 'completed' || (tCount > 0 && doneN === tCount);
         const isRec = Boolean(d.isRecovery && tCount === 0);
+        const isPast = plan.status === 'completed' || Number(d.dayNumber) < stats.currentDayNumber;
         const isSelected = selDay && d.dayNumber === selDay.dayNumber;
         const cls = [
           'plan-cal-tile',
-          isDone ? 'is-completed' : (isCurrent ? 'is-current' : (isRec ? 'is-recovery' : 'is-upcoming')),
+          isDone ? 'is-completed' : (isCurrent ? 'is-current' : (isRec ? 'is-recovery' : (isPast ? 'is-incomplete' : 'is-upcoming'))),
           isSelected ? 'is-selected' : ''
         ].filter(Boolean).join(' ');
         const sub = isRec ? T('plan.cal.rest') : (tCount ? (doneN + '/' + tCount) : '0');
@@ -842,6 +843,7 @@ window.LM = window.LM || {};
             '<span><i class="dot cur"></i>' + E(T('plan.cal.current')) + '</span>' +
             '<span><i class="dot rec"></i>' + E(T('plan.cal.recovery')) + '</span>' +
             '<span><i class="dot up"></i>' + E(T('plan.cal.upcoming')) + '</span>' +
+            '<span><i class="dot missed"></i>' + E(T('plan.cal.incomplete')) + '</span>' +
           '</div>' +
           '<div class="plan-cal-grid">' + calendarTiles + '</div>' +
         '</div>' +
