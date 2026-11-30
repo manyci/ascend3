@@ -162,16 +162,14 @@ async function run() {
 
     _resetMemoryForTests();
     const photoReq = makeRequest('client_photos');
-    const photoReservations = [];
     for (let i = 0; i < 5; i++) {
       const item = await reserveAICredits({ req: photoReq, clientId: 'client_photos', action: 'barrett-chat-photo', credits: 4, forceMemory: true });
       assert.strictEqual(item.ok, true);
-      photoReservations.push(item);
+      item.release();
     }
     const photo6 = await reserveAICredits({ req: photoReq, clientId: 'client_photos', action: 'barrett-chat-photo', credits: 4, forceMemory: true });
     assert.strictEqual(photo6.ok, false);
     assert.strictEqual(photo6.error.code, 'PHOTO_DAILY_LIMIT');
-    photoReservations.forEach((item) => item.release());
 
     _resetMemoryForTests();
     process.env.AI_IP_DAILY_CREDITS = '20';
