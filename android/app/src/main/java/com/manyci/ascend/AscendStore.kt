@@ -536,6 +536,66 @@ internal object AscendStore {
         }
     }
 
+    private fun shiftDate(value: String, offset: Int): String {
+        return try {
+            val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            val date = fmt.parse(value) ?: java.util.Date()
+            val calendar = java.util.Calendar.getInstance().apply { time = date; add(java.util.Calendar.DAY_OF_MONTH, offset) }
+            fmt.format(calendar.time)
+        } catch (_: Exception) { value }
+    }
+
+    private fun planDay(start: String, reference: String): Int =
+        (daysBetween(start, reference) + 1).coerceIn(1, 30)
+
+    suspend fun refreshPlanLifecycle(context: Context) {
+        context.ascendDataStore.edit { p ->
+            val raw = p[PLAN] ?: return@edit
+            val plan = try { JSONObject(raw) } catch (_: Exception) { return@edit }
+            if (plan.optString("status", "active") != "active") return@edit
+            val start = plan.optString("startDate")
+            if (start.isBlank()) return@edit
+            val elapsed = daysBetween(start, todayKey())
+            if (elapsed >= 30) {
+                plan.put("status", "completed")
+                plan.put("currentDay", 30)
+                plan.put("completedAt", todayKey())
+                plan.put("completionSummary", JSONObject()
+                    .put("completedTasks", (p[PLAN_DONE] ?: emptySet()).size)
+                    .put("totalTasks", plan.optJSONArray("days")?.let { a -> (0 until a.length()).sumOf { a.optJSONObject(it)?.optJSONArray("tasks")?.length() ?: 0 } } ?: 0))
+            } else {
+                plan.put("currentDay", planDay(start, todayKey()))
+            }
+            p[PLAN] = plan.toString()
+        }
+    }
+
+    suspend fun pausePlan(context: Context) {
+        context.ascendDataStore.edit { p ->
+            val plan = try { JSONObject(p[PLAN] ?: "") } catch (_: Exception) { null } ?: return@edit
+            if (plan.optString("status", "active") != "active") return@edit
+            val today = todayKey()
+            plan.put("currentDay", planDay(plan.optString("startDate", today), today))
+            plan.put("status", "paused")
+            plan.put("pausedAt", today)
+            p[PLAN] = plan.toString()
+        }
+    }
+
+    suspend fun resumePlan(context: Context) {
+        context.ascendDataStore.edit { p ->
+            val plan = try { JSONObject(p[PLAN] ?: "") } catch (_: Exception) { null } ?: return@edit
+            if (plan.optString("status") != "paused") return@edit
+            val pausedAt = plan.optString("pausedAt", todayKey())
+            val pauseDays = daysBetween(pausedAt, todayKey()).coerceAtLeast(0)
+            plan.put("startDate", shiftDate(plan.optString("startDate", todayKey()), pauseDays))
+            plan.put("status", "active")
+            plan.put("currentDay", planDay(plan.optString("startDate"), todayKey()))
+            plan.remove("pausedAt")
+            p[PLAN] = plan.toString()
+        }
+    }
+
     suspend fun togglePlanTask(context: Context, taskId: String) {
         context.ascendDataStore.edit { p ->
             val plan = try { JSONObject(p[PLAN] ?: "") } catch (_: Exception) { null } ?: return@edit
