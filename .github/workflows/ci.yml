@@ -42,8 +42,8 @@ jobs:
       - name: Check JavaScript syntax
         run: bun run lint
 
+      - name: Verify production build and generate public assets
+        run: bun run build
+
       - name: Run regression suites
         run: bun run test
-
-      - name: Verify production build
-        run: bun run build
