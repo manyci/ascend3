@@ -359,6 +359,18 @@ window.LM = window.LM || {};
       if (raw.autonomous === true) {
         out.autonomous = true;
       }
+      if (raw.kind === 'plan_proposal' && raw.planMeta && typeof raw.planMeta === 'object') {
+        out.kind = 'plan_proposal';
+        out.planMeta = {
+          proposalId: typeof raw.planMeta.proposalId === 'string' ? raw.planMeta.proposalId.slice(0, 64) : '',
+          planId: typeof raw.planMeta.planId === 'string' ? raw.planMeta.planId.slice(0, 64) : '',
+          title: typeof raw.planMeta.title === 'string' ? raw.planMeta.title.slice(0, 140) : '',
+          proposalType: typeof raw.planMeta.proposalType === 'string' ? raw.planMeta.proposalType.slice(0, 32) : 'new',
+          mentors: Array.isArray(raw.planMeta.mentors)
+            ? raw.planMeta.mentors.filter(m => m === 'barrett' || m === 'chico' || m === 'sean').slice(0, 3)
+            : ['barrett']
+        };
+      }
     }
     if (status === 'error') {
       const errObj = cleanError(raw.error);
@@ -948,6 +960,30 @@ window.LM = window.LM || {};
         }
       });
       return msg;
+    },
+
+    addPlanProposalMessage(threadId, proposal, senderMentorId, summaryText) {
+      if (!this.isValidThread(threadId) || !proposal || !proposal.id) return null;
+      const mentors = Array.isArray(proposal.participatingMentorIds) && proposal.participatingMentorIds.length
+        ? proposal.participatingMentorIds
+        : ['barrett'];
+      const sender = (senderMentorId === 'barrett' || senderMentorId === 'chico' || senderMentorId === 'sean')
+        ? senderMentorId
+        : mentors[0];
+      const title = (proposal.plan && proposal.plan.title) || 'Personal 30-Day Plan';
+      return this.addMessage(threadId, {
+        role: 'assistant',
+        sender: sender,
+        text: String(summaryText || title),
+        kind: 'plan_proposal',
+        planMeta: {
+          proposalId: proposal.id,
+          planId: (proposal.plan && proposal.plan.id) || '',
+          title: title,
+          proposalType: proposal.proposalType || 'new',
+          mentors: mentors
+        }
+      });
     },
 
     updateMessage(threadId, msgId, patch) {

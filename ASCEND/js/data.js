@@ -65,6 +65,121 @@ LM.GUIDES = [
   timeline: 'Breath and gum health in 1–2 weeks; whitening in 1–4 weeks',
   risks: 'Over-whitening or abrasive "charcoal" products can damage enamel and cause sensitivity. Bleeding gums that persist, loose teeth or pain need a dentist. Avoid DIY braces or aligners.'
 },
+{
+  id: 'face-eye-tracking', cat: 'face', title: 'Eye Tracking', eff: 2, evidence: 'LIMITED',
+  desc: 'Smooth horizontal and vertical eye movement without moving your head.',
+  improves: 'Visual tracking comfort, extraocular coordination, and awareness of neck stability during focus shifts.',
+  mechanism: 'Controlled smooth-pursuit gaze shifts left, right, up, and down exercise extraocular coordination while keeping the cervical spine still. Does NOT change eye shape or replace corrective lenses.',
+  steps: [
+    'Sit tall with your head completely still, facing forward.',
+    'Follow an imaginary point or thumb smoothly left and right for 5 slow cycles without turning your neck.',
+    'Track smoothly up and down for 5 slow cycles, staying strictly inside a comfortable range.',
+    'Pause, blink softly, and relax your brow and jaw.'
+  ],
+  frequency: '1–2 short sessions daily, 1–2 min',
+  timeline: 'Immediate focus-break comfort; does not alter eye shape or refraction',
+  risks: 'Stop if you feel eye strain, headache, dizziness, or double vision. Never force extreme gaze angles. Persistent vision changes need an optometrist or ophthalmologist.'
+},
+{
+  id: 'face-eye-relaxation', cat: 'face', title: 'Eye Relaxation', eff: 3, evidence: 'MODERATE',
+  desc: 'Near-to-far focus shifts and soft blinking to ease screen-driven eye fatigue.',
+  improves: 'Visual comfort after close-up screen work, brow relaxation, and tear-film hydration.',
+  mechanism: 'Shifting gaze from a near object (~30 cm) to a distant horizon (6 m / 20 ft+) lets the ciliary focusing muscle relax, while slow soft blinks replenish surface moisture.',
+  steps: [
+    'Look away from screens and notice a near point about 30 cm away for a few seconds.',
+    'Shift your gaze calmly to a distant object at least 6 meters (20 feet) away for 20 seconds.',
+    'Keep shoulders dropped, eyebrows unfurrowed, and finish with 4–5 slow, unforced soft blinks.'
+  ],
+  frequency: 'Every 20 minutes of close screen work (20-20-20 rhythm)',
+  timeline: 'Immediate comfort and reduced visual fatigue',
+  risks: 'Low risk. Use lubricating eye drops or adjust screen glare/ergonomics if dryness persists. Eye relaxation does not cure nearsightedness or alter eye structure.'
+},
+{
+  id: 'face-lymphatic-massage', cat: 'face', title: 'Lymphatic Drainage Massage', eff: 3, evidence: 'LIMITED',
+  desc: 'Feather-light facial sweeps from center outward and down the sides of the neck for temporary depuffing.',
+  improves: 'Temporary morning fluid puffiness and a calmer, fresher appearance.',
+  mechanism: 'Ultra-light skin-stretching glides toward preauricular nodes by the ears and down the lateral neck toward the clavicles gently encourage superficial fluid movement. Effects are temporary and do NOT remodel bone.',
+  steps: [
+    'Apply light moisturizer or facial oil so fingers glide without tugging.',
+    'Sweep gently with flat fingertips from the center of the forehead and nose outward toward temples and ears.',
+    'Glide very lightly from center cheeks out to the front of the ears.',
+    'Finish by stroking softly down the lateral sides of the neck toward the collarbones—never press the front throat.'
+  ],
+  frequency: 'Morning or as needed, 2–3 min',
+  timeline: 'Temporary reduction in mild morning puffiness within minutes',
+  risks: 'Use feather-light pressure only—hard rubbing irritates skin and pulls delicate tissue. Never press over active acne, broken skin, neck arteries, or swollen/painful lymph nodes.'
+},
+{
+  id: 'face-under-eye-massage', cat: 'face', title: 'Under-Eye Massage', eff: 2, evidence: 'LIMITED',
+  desc: 'Ultra-light ring-finger glides along the lower bony eye rim—zero pressure on the eyeball.',
+  improves: 'Temporary morning under-eye puffiness comfort and calmer periocular skin feel.',
+  mechanism: 'Feather-light outward sweeps strictly along the hard infraorbital bone rim help soothe mild fluid pooling while keeping the soft eyelid and eyeball completely untouched.',
+  steps: [
+    'Dab a tiny drop of gentle eye cream or moisturizer along the lower orbital bone.',
+    'Use your ring fingers (lightest touch) on the bony rim below the eye socket—never on the soft lid or eyeball.',
+    'Glide smoothly outward toward the temples 5–8 times without dragging skin.'
+  ],
+  frequency: 'Morning as needed, 60–90 sec',
+  timeline: 'Short-term comfort and mild temporary depuffing; does not erase structural dark circles or eye bags',
+  risks: 'NEVER press on the eyeball or pull thin under-eye skin. Stop immediately if irritation, redness, or eye discomfort occurs.'
+},
+{
+  id: 'face-jawline-massage', cat: 'face', title: 'Jawline Massage', eff: 2, evidence: 'LIMITED',
+  desc: 'Gentle lower-jaw sweeps from chin to jaw angles and ears to ease tension and light puffiness.',
+  improves: 'Lower-face muscle relaxation and temporary reduction of mild fluid retention.',
+  mechanism: 'Slow upward sweeps along the lower border of the mandible toward the ears relax superficial jaw tension and guide mild fluid drainage. Does NOT reshape bone or replace fat loss.',
+  steps: [
+    'Use clean hands with light moisturizer or serum along the lower jaw.',
+    'Place index and middle fingertips gently beside the center of the chin.',
+    'Sweep smoothly along the lower jaw border up toward the jaw angles and front of the ears for 6–8 slow passes.',
+    'Keep teeth unclenched (~2 mm apart) and let your shoulders drop.'
+  ],
+  frequency: 'Daily or 3–4 times per week, 1–2 min',
+  timeline: 'Immediate tension relief and short-term mild depuffing; cannot alter bone structure',
+  risks: 'Avoid heavy knuckle scraping or painful pressure. Stop if you feel jaw joint pain, clicking, or skin irritation.'
+},
+{
+  id: 'face-cheek-massage', cat: 'face', title: 'Cheek Massage', eff: 2, evidence: 'LIMITED',
+  desc: 'Soft outward-and-upward strokes from mid-cheeks to ears for light fluid drainage.',
+  improves: 'Temporary mid-face depuffing, skin comfort, and facial muscle relaxation.',
+  mechanism: 'Gentle sweeping strokes following superficial lymphatic paths from the inner cheeks outward toward the ears reduce mild morning fluid stagnation without tugging skin.',
+  steps: [
+    'Apply moisturizer so fingertips glide effortlessly over clean cheeks.',
+    'Rest flat fingertips lightly beside the nose on the center cheeks.',
+    'Sweep softly outward and slightly upward toward the tops of the ears for 6–8 passes.'
+  ],
+  frequency: 'Morning or evening skincare, 1–2 min',
+  timeline: 'Temporary fresh look within minutes; no permanent structural change',
+  risks: 'Do not drag or stretch dry skin, and avoid aggressive pinching over rosacea, dilated capillaries, or active breakouts.'
+},
+{
+  id: 'face-forehead-massage', cat: 'face', title: 'Forehead & Temple Massage', eff: 3, evidence: 'PRACTICE',
+  desc: 'Smooth outward forehead glides and slow circular temple strokes for upper-face relaxation.',
+  improves: 'Forehead and temple tension relief and softer resting brow posture.',
+  mechanism: 'Light outward sweeps across the frontalis muscle and slow temple circles help release habitual frowning and squinting tension accumulated during screen work.',
+  steps: [
+    'Place clean fingertips lightly at the center of the forehead above the brows.',
+    'Glide smoothly outward toward the hairline and temples for 6 slow passes.',
+    'Finish with gentle, unhurried circular strokes over the temples while breathing slowly.'
+  ],
+  frequency: 'Daily or after work/study, 1–2 min',
+  timeline: 'Immediate relaxation and softer brow expression',
+  risks: 'Keep pressure light at the temples. Skip over active breakouts or if you experience acute headache or migraine sensitivity to touch.'
+},
+{
+  id: 'face-masseter-massage', cat: 'face', title: 'Masseter Massage', eff: 3, evidence: 'MODERATE',
+  desc: 'Soft circular release over the chewing muscles to ease jaw clenching and tension.',
+  improves: 'Jaw muscle relaxation, reduced daytime clenching awareness, and local soreness relief.',
+  mechanism: 'Gentle circular fingertip massage over the masseter belly (between cheekbone and jaw angle) helps down-regulate muscle guarding while resting with teeth slightly apart (~2 mm).',
+  steps: [
+    'Locate the masseter just below your cheekbone and ahead of the jaw angle by lightly feeling where it engages, then relax it completely.',
+    'Let lips close softly while keeping upper and lower teeth ~2 mm apart.',
+    'Use two flat fingertips to make slow, gentle circles over each side for 30–45 seconds per side.'
+  ],
+  frequency: 'Once daily or when noticing jaw tension, 2 min',
+  timeline: 'Immediate local tension relief; consistent clenching awareness builds over 2–4 weeks',
+  risks: 'Never dig deeply or mash the jaw joint directly. If you have persistent TMJ pain, locking, clicking, or nighttime teeth grinding, consult a dentist or specialist.'
+},
 /* ───────────── SKIN ───────────── */
 {
   id: 'skin-sunscreen', cat: 'skin', title: 'Daily Sunscreen', eff: 5, evidence: 'STRONG',

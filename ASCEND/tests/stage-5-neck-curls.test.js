@@ -162,6 +162,7 @@ function createHarness() {
   load('js/data.js');
   load('js/demos.js');
   load('js/neck-curl-demo.js');
+  load('js/face-eye-demos.js');
   load('js/practices.js');
 
   vm.runInContext(`
@@ -223,7 +224,7 @@ function createHarness() {
   const { LM } = sandbox;
 
   // 1. Guide & Practice Structure
-  assert.strictEqual(LM.GUIDES.length, 29, 'Expected 29 guides including Neck Curls');
+  assert.strictEqual(LM.GUIDES.length, 37, 'Expected 37 guides including Neck Curls and eye/facial set');
   const guide = LM.GUIDES.find(g => g.id === 'body-neck-curls');
   assert.ok(guide, 'body-neck-curls guide must exist in LM.GUIDES');
   assert.strictEqual(guide.cat, 'body');
@@ -249,8 +250,8 @@ function createHarness() {
   // 3. i18n EN -> RU full key parity
   const missingInRu = Object.keys(LM.Dict.en).filter(k => !(k in LM.Dict.ru));
   assert.deepStrictEqual(missingInRu, [], 'Missing EN keys in RU: ' + missingInRu.join(', '));
-  assert.ok(LM.Dict.en['guides.searchPlaceholder'].includes('29'), 'EN search placeholder shows 29');
-  assert.ok(LM.Dict.ru['guides.searchPlaceholder'].includes('29'), 'RU search placeholder shows 29');
+  assert.ok(LM.Dict.en['guides.searchPlaceholder'].includes('37'), 'EN search placeholder shows 37');
+  assert.ok(LM.Dict.ru['guides.searchPlaceholder'].includes('37'), 'RU search placeholder shows 37');
 
   // 4. Views rendering in EN & RU
   storeState.settings.language = 'en';
@@ -276,8 +277,8 @@ function createHarness() {
   assert.ok(ruGuideHtml.includes('Исходная поза') && ruGuideHtml.includes('Подъём вверх') && ruGuideHtml.includes('Медленно вниз'), 'RU phase buttons rendered');
   assert.ok(!/practice\.body-neck-curls|guide\.body-neck-curls|demo\.zone\.neckCurls/.test(ruGuideHtml), 'No raw unresolved i18n keys in RU guide view');
 
-  // Existing guide regression check
-  const existingRichHtml = LM.Views.guide('face-jawline');
+  // Existing guide regression check (pure SVG rig without Canvas upgrade)
+  const existingRichHtml = LM.Views.guide('body-posture');
   assert.ok(existingRichHtml.includes('demo-stage-rich') && !existingRichHtml.includes('demo-stage-nc'), 'Existing SVG rig guides unaffected');
 
   // 5. 2D Canvas animation draw verification across phases and reduced-motion
@@ -318,5 +319,5 @@ function createHarness() {
   assert.ok(pubIndex.includes('/js/neck-curl-demo.js'), 'public/index.html loads neck-curl-demo.js');
   assert.ok(fs.existsSync(path.join(ROOT, 'public', 'js', 'neck-curl-demo.js')), 'public/js/neck-curl-demo.js exists');
 
-  console.log('✓ Stage 5 Neck Curls checks passed (29 guides, 30 SVG rigs intact, EN/RU parity, 2D canvas kinematics & phases verified)');
+  console.log('✓ Stage 5 Neck Curls checks passed (37 guides, 30 SVG rigs intact, EN/RU parity, 2D canvas kinematics & phases verified)');
 })();

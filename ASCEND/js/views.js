@@ -14,6 +14,14 @@ window.LM = window.LM || {};
     'face-puffiness': '/assets/cats/health.jpg',
     'face-tongue': '/assets/guides/sleep-linen.jpg',
     'face-smile': '/assets/guides/dental-smile.jpg',
+    'face-eye-tracking': '/assets/cats/face.jpg',
+    'face-eye-relaxation': '/assets/guides/sleep-linen.jpg',
+    'face-lymphatic-massage': '/assets/cats/health.jpg',
+    'face-under-eye-massage': '/assets/cats/skin.jpg',
+    'face-jawline-massage': '/assets/cats/face.jpg',
+    'face-cheek-massage': '/assets/cats/skin.jpg',
+    'face-forehead-massage': '/assets/guides/sleep-linen.jpg',
+    'face-masseter-massage': '/assets/cats/face.jpg',
     'skin-sunscreen': '/assets/guides/skincare-spf.jpg',
     'skin-routine': '/assets/cats/skin.jpg',
     'skin-retinoid': '/assets/cats/hair.jpg',
@@ -89,6 +97,15 @@ window.LM = window.LM || {};
       ? '<a class="lv-link lv-link-tier" href="#/profile"><span class="tier-pill">' + E(pv.primaryLabel) + '</span><span class="lv-sub">' + E(pv.subLabel) + '</span></a>'
       : '<a class="lv-link" href="#/profile">' + E(pv.primaryLabel) + '</a>';
 
+    const activePlanCard = (LM.PlanViews && LM.PlanViews.renderHomePlanCard) ? LM.PlanViews.renderHomePlanCard() : '';
+    const tasksSectionHtml = activePlanCard || (
+      '<div class="card tasks tasks-focal">' +
+        '<div class="top"><b>' + E(T('home.tasksTitle')) + '</b><span class="c">' + done + ' / ' + tasks.length + '</span></div>' +
+        '<div class="tasklist">' + taskRows + '</div>' +
+        '<a class="btn pill tasks-cta" href="#/tasks">' + E(T('home.viewAllTasks')) + ' ' + I('arrow') + '</a>' +
+      '</div>'
+    );
+
     return '' +
       '<section class="home-hero">' +
         '<img class="home-hero-portrait" src="/assets/avatars/barrett-portrait.png" alt="" aria-hidden="true" onerror="this.remove()">' +
@@ -109,11 +126,7 @@ window.LM = window.LM || {};
         '</div>' +
         '<div class="bar"><i style="width:' + pv.barPct + '%"></i></div>' +
       '</div>' +
-      '<div class="card tasks tasks-focal">' +
-        '<div class="top"><b>' + E(T('home.tasksTitle')) + '</b><span class="c">' + done + ' / ' + tasks.length + '</span></div>' +
-        '<div class="tasklist">' + taskRows + '</div>' +
-        '<a class="btn pill tasks-cta" href="#/tasks">' + E(T('home.viewAllTasks')) + ' ' + I('arrow') + '</a>' +
-      '</div>';
+      tasksSectionHtml;
   };
 
   /* ───────── TASKS (Daily Plan + Weekly + GOTD + Topics) ───────── */
@@ -142,15 +155,20 @@ window.LM = window.LM || {};
       return '<button class="task task-full ' + (t.done ? 'done' : '') + '" data-act="task" data-id="' + E(t.id) + '" aria-pressed="' + t.done + '">' + inner + '</button>';
     }).join('');
 
+    const activePlanTasksCard = (LM.PlanViews && LM.PlanViews.renderTasksPlanCard) ? LM.PlanViews.renderTasksPlanCard() : '';
+    const mainTasksCard = activePlanTasksCard || (
+      '<div class="card tasks tasks-focal"><div class="top"><b>' + E(T('home.tasksTitle')) + '</b><span class="c">' + done + ' / ' + tasks.length + '</span></div>' +
+        '<div class="tasklist tasklist-full">' + fullRows + '</div>' +
+        '<a class="btn ghost pill tasks-cta" href="#/progress/history">' + E(T('tasks.historyLink')) + ' ' + I('arrow') + '</a>' +
+      '</div>'
+    );
+
     return '' +
       '<div class="head"><a class="back" href="#/home">' + I('back') + ' ' + E(T('nav.home')) + '</a>' +
         '<h1 class="h1">' + E(T('tasks.title')) + '</h1><p class="sub">' + E(T('tasks.sub')) + '</p></div>' +
       '<div class="home-grid">' +
         '<div class="home-main">' +
-          '<div class="card tasks tasks-focal"><div class="top"><b>' + E(T('home.tasksTitle')) + '</b><span class="c">' + done + ' / ' + tasks.length + '</span></div>' +
-            '<div class="tasklist tasklist-full">' + fullRows + '</div>' +
-            '<a class="btn ghost pill tasks-cta" href="#/progress/history">' + E(T('tasks.historyLink')) + ' ' + I('arrow') + '</a>' +
-          '</div>' +
+          mainTasksCard +
         '</div>' +
         '<div class="home-side">' +
           '<a class="card weekly" href="#/progress"><div class="weekly-hd"><span>' + E(T('home.weeklyActivity')) + '</span><b>+' + LM.fmt(wk.xp) + ' XP</b></div><div class="mini">' + bars + '</div><div class="weekly-ft"><small class="' + (wk.pct > 0 ? 'pos' : '') + '">' + E(wkSub) + '</small><span class="go">' + E(T('home.progress')) + ' ' + I('chevron') + '</span></div></a>' +
@@ -261,11 +279,15 @@ window.LM = window.LM || {};
       ? T('guide.resumePractice', { step: (resume.step + 1), total: steps.length })
       : T('guide.startPractice', { dur: pr ? pr.durationLabel : T('common.minUnit', { m: 2 }) });
 
-    const isRichGuide = !!(curStep.rig && LM.DemoEngine && LM.DemoEngine.hasRich(curStep.rig.id));
     const isNeckCurlCanvas = !!(LM.NeckCurlDemo && LM.NeckCurlDemo.hasCanvasDemo(curStep));
+    const isRichGuide = !isNeckCurlCanvas && !!(curStep.rig && LM.DemoEngine && LM.DemoEngine.hasRich(curStep.rig.id));
     const hasStageControls = isRichGuide || isNeckCurlCanvas;
-    const viewsList = isRichGuide ? LM.DemoEngine.viewsFor(curStep) : ['front'];
-    const curView = isRichGuide && LM.DemoEngine.resolveView ? LM.DemoEngine.resolveView(curStep, V.st.gdView[g.id]) : viewsList[0];
+    const feMeta = isNeckCurlCanvas && LM.FaceEyeDemos && LM.FaceEyeDemos.meta ? LM.FaceEyeDemos.meta(curStep.demo) : null;
+    const viewsList = (curStep.rig && LM.DemoEngine)
+      ? LM.DemoEngine.viewsFor(curStep)
+      : (feMeta && feMeta.views ? feMeta.views.slice() : ['front']);
+    const prefView = V.st.gdView[g.id];
+    const curView = (prefView && viewsList.indexOf(prefView) >= 0) ? prefView : viewsList[0];
     const rawPhase = V.st.gdPhase[g.id];
     const curPhase = (rawPhase === 0 || rawPhase === 1 || rawPhase === 2) ? rawPhase : 'all';
     const gdPaused = !!(V.st.gdPaused && V.st.gdPaused[g.id]);
@@ -281,12 +303,12 @@ window.LM = window.LM || {};
     const stageHTML = isRichGuide
       ? LM.DemoEngine.render(curStep, { view: curView, phase: curPhase, paused: false, animKey: V.st.gdAnimKey })
       : isNeckCurlCanvas
-        ? LM.NeckCurlDemo.render(curStep, { phase: curPhase, paused: gdPaused, animKey: V.st.gdAnimKey })
+        ? LM.NeckCurlDemo.render(curStep, { view: curView, phase: curPhase, paused: gdPaused, animKey: V.st.gdAnimKey })
         : LM.demoSVG(curStep.demo, false);
 
     const richControlsHTML = hasStageControls ? (
       '<div class="demo-controls-bar">' +
-        (isRichGuide && viewsList.length > 1
+        (viewsList.length > 1
           ? '<div class="demo-angle-seg">' + viewsList.map(vw =>
               '<button type="button" class="' + (vw === curView ? 'on' : '') + '" data-act="gd-view" data-id="' + g.id + '" data-view="' + vw + '">' + E(T(vw === 'front' ? 'demo.viewFront' : 'demo.viewProfile')) + '</button>'
             ).join('') + '</div>'
@@ -398,19 +420,22 @@ window.LM = window.LM || {};
 
     const idx = Math.max(0, Math.min(st.step, steps.length - 1));
     const step = steps[idx];
-    const isRich = !!(step.rig && LM.DemoEngine && LM.DemoEngine.hasRich(step.rig.id));
     const isNeckCurlCanvas = !!(LM.NeckCurlDemo && LM.NeckCurlDemo.hasCanvasDemo(step));
+    const isRich = !isNeckCurlCanvas && !!(step.rig && LM.DemoEngine && LM.DemoEngine.hasRich(step.rig.id));
     const hasStageControls = isRich || isNeckCurlCanvas;
     const segs = steps.map((_, i) => '<i class="' + (i < idx ? 'done' : i === idx ? 'cur' : '') + '"></i>').join('');
 
     /* ─── Unified Practice Screen (shared layout for face-jawline, 3 pilot guides, and fallback guides) ─── */
-    const viewsList = isRich ? LM.DemoEngine.viewsFor(step) : ['front'];
-    const curView = isRich && LM.DemoEngine.resolveView ? LM.DemoEngine.resolveView(step, st.view) : (viewsList.indexOf(st.view) >= 0 ? st.view : viewsList[0]);
+    const feMeta = isNeckCurlCanvas && LM.FaceEyeDemos && LM.FaceEyeDemos.meta ? LM.FaceEyeDemos.meta(step.demo) : null;
+    const viewsList = (step.rig && LM.DemoEngine)
+      ? LM.DemoEngine.viewsFor(step)
+      : (feMeta && feMeta.views ? feMeta.views.slice() : ['front']);
+    const curView = (st.view && viewsList.indexOf(st.view) >= 0) ? st.view : viewsList[0];
     const curPhase = st.phase === 0 || st.phase === 1 || st.phase === 2 ? st.phase : 'all';
     const stageHTML = isRich
       ? LM.DemoEngine.render(step, { view: curView, phase: curPhase, paused: st.paused, animKey: st.animKey })
       : isNeckCurlCanvas
-        ? LM.NeckCurlDemo.render(step, { phase: curPhase, paused: st.paused, animKey: st.animKey })
+        ? LM.NeckCurlDemo.render(step, { view: curView, phase: curPhase, paused: st.paused, animKey: st.animKey })
         : LM.demoSVG(step.demo, st.paused);
 
     const isReps = step.kind === 'reps';
@@ -489,7 +514,7 @@ window.LM = window.LM || {};
 
     const stageControlsHTML = hasStageControls ? (
       '<div class="demo-controls-bar">' +
-        (isRich && viewsList.length > 1
+        (viewsList.length > 1
           ? '<div class="demo-angle-seg">' + viewsList.map(vw =>
               '<button type="button" class="' + (vw === curView ? 'on' : '') + '" data-act="pr-view" data-view="' + vw + '">' + E(T(vw === 'front' ? 'demo.viewFront' : 'demo.viewProfile')) + '</button>'
             ).join('') + '</div>'
@@ -712,8 +737,13 @@ window.LM = window.LM || {};
         '<span class="go">' + I('chevron') + '</span>' +
       (href ? '</a>' : '</button>');
 
+    const planProgHtml = (LM.PlanViews && LM.PlanViews.renderProgressPlanSection)
+      ? LM.PlanViews.renderProgressPlanSection()
+      : '';
+
     return '' +
       '<div class="head prog-head"><h1 class="h1">' + E(T('progress.title')) + '</h1></div>' +
+      planProgHtml +
       '<div class="prog-seg-row">' +
         '<div class="seg prog-seg">' +
           '<button class="' + (n === 7 ? 'on' : '') + '" data-act="range" data-n="7">' + E(T('progress.range7')) + '</button>' +

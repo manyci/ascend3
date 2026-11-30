@@ -6,6 +6,7 @@ const { createChicoRouter } = require('./server/chico');
 const { createSeanRouter } = require('./server/sean');
 const { createDuoRouter } = require('./server/duo');
 const { createTrioRouter } = require('./server/trio');
+const { createPersonalPlanRouter } = require('./server/personal-plan');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -23,6 +24,7 @@ app.use('/api/chico', createChicoRouter());
 app.use('/api/sean', createSeanRouter());
 app.use('/api/duo', createDuoRouter());
 app.use('/api/trio', createTrioRouter());
+app.use('/api/plan', createPersonalPlanRouter());
 
 app.use(express.static(staticDir, {
   extensions: ['html'],

@@ -631,6 +631,7 @@
         const afterDataChange = async () => {
           await refreshPhotos(); V.st.cmp = { a: null, b: null }; V.st.revealed = new Set();
           if (LM.ChatStore && LM.ChatStore.reload) LM.ChatStore.reload();
+          if (LM.PlanStore && LM.PlanStore.reload) LM.PlanStore.reload();
           LM.I18n.init(); LM.Game.ensureToday(); applyAppearance(); rerender();
         };
         body.querySelector('#d-exp').addEventListener('click', async () => {
@@ -676,7 +677,7 @@
         body.querySelector('#r-go').addEventListener('click', async () => {
           const ok = await LM.confirm({ title: T('reset.confirmTitle'), text: E(T('reset.confirmText')), ok: T('reset.ok'), type: 'RESET' });
           if (!ok) return;
-          LM.Store.resetProgress(); if (LM.PracticeStore) LM.PracticeStore.reset(); V.st.pr = null;
+          LM.Store.resetProgress(); if (LM.PracticeStore) LM.PracticeStore.reset(); if (LM.PlanStore) LM.PlanStore.reset(); V.st.pr = null;
           LM.Game.ensureToday(); rerender();
           LM.toast('<span class="tx">' + E(T('reset.done')) + '</span>');
         });
@@ -780,6 +781,95 @@
       case 'close-sheet': LM.closeSheet(); break;
       case 'task': LM.Game.toggleTask(id); break;
       case 'study': LM.Game.studyGuide(id); break;
+      case 'plan-create': {
+        if (LM.PlanViews) LM.PlanViews.openCreateSheet(el.dataset.threadId || route.arg);
+        break;
+      }
+      case 'plan-toggle-expand': {
+        if (LM.PlanViews && LM.PlanViews.toggleProposalExpanded) {
+          LM.PlanViews.toggleProposalExpanded(el.dataset.proposalId);
+          if (route.path === 'chat' && route.arg && LM.ChatViews && LM.ChatViews.refreshFeed) {
+            LM.ChatViews.refreshFeed(route.arg);
+          } else {
+            rerender();
+          }
+        }
+        break;
+      }
+      case 'plan-approve': {
+        if (LM.PlanViews) await LM.PlanViews.handleApproveProposal(el.dataset.proposalId);
+        break;
+      }
+      case 'plan-request-changes': {
+        if (LM.PlanViews) LM.PlanViews.openReviseSheet({ proposalId: el.dataset.proposalId, threadId: el.dataset.threadId || route.arg });
+        break;
+      }
+      case 'plan-cancel-proposal': {
+        if (LM.PlanStore && el.dataset.proposalId) {
+          LM.PlanStore.cancelProposal(el.dataset.proposalId);
+          LM.toast('<span class="tx">' + E(T('plan.toast.proposalCancelled')) + '</span>', 1400);
+        }
+        break;
+      }
+      case 'plan-modify-active': {
+        if (LM.PlanViews) LM.PlanViews.openReviseSheet({ planId: el.dataset.planId, threadId: el.dataset.threadId || route.arg });
+        break;
+      }
+      case 'plan-task-toggle': {
+        if (LM.PlanStore) {
+          const res = LM.PlanStore.toggleTask(el.dataset.planId, Number(el.dataset.day), el.dataset.taskId);
+          if (res && !res.ok && res.reason === 'future_day') {
+            LM.toast('<span class="tx">' + E(T('plan.task.futureReadonly')) + '</span>', 1800);
+          }
+        }
+        break;
+      }
+      case 'plan-task-open': {
+        if (LM.PlanViews) LM.PlanViews.openTaskSheet(el.dataset.planId, Number(el.dataset.day), el.dataset.taskId);
+        break;
+      }
+      case 'plan-select-day': {
+        if (LM.PlanViews && el.dataset.planId) {
+          LM.PlanViews.selectProgressDay(el.dataset.planId, Number(el.dataset.day));
+          rerender();
+        }
+        break;
+      }
+      case 'plan-toggle-history': {
+        if (LM.PlanViews && el.dataset.planId) {
+          LM.PlanViews.togglePlanHistory(el.dataset.planId);
+          rerender();
+        }
+        break;
+      }
+      case 'plan-pause': {
+        if (LM.PlanStore && el.dataset.planId) {
+          LM.PlanStore.pausePlan(el.dataset.planId);
+          LM.toast('<span class="tx">' + E(T('plan.toast.paused')) + '</span>', 1600);
+        }
+        break;
+      }
+      case 'plan-resume': {
+        if (LM.PlanStore && el.dataset.planId) {
+          LM.PlanStore.resumePlan(el.dataset.planId);
+          LM.toast('<span class="tx">' + E(T('plan.toast.resumed')) + '</span>', 1600);
+        }
+        break;
+      }
+      case 'plan-cancel-active': {
+        if (LM.PlanStore && el.dataset.planId) {
+          const ok = await LM.confirm({
+            title: T('plan.end.title'),
+            text: E(T('plan.end.text')),
+            ok: T('plan.end.ok')
+          });
+          if (ok) {
+            LM.PlanStore.cancelPlan(el.dataset.planId);
+            LM.toast('<span class="tx">' + E(T('plan.toast.ended')) + '</span>', 1600);
+          }
+        }
+        break;
+      }
       case 'fav': {
         const now = LM.Game.toggleFavorite(id);
         LM.toast('<span class="tx">' + E(T(now ? 'guides.favAddedToast' : 'guides.favRemovedToast')) + '</span>', 1100);
@@ -2073,6 +2163,13 @@
             : (route.path === 'guide' || route.path === 'practice') ? 'guides'
             : route.path;
           renderNav(activeNav);
+        }
+      });
+    }
+    if (LM.PlanStore) {
+      LM.PlanStore.subscribe(() => {
+        if (route.path === 'home' || route.path === 'tasks' || route.path === 'progress' || route.path === 'chat') {
+          rerender();
         }
       });
     }

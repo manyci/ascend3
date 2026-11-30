@@ -561,16 +561,20 @@ window.LM = window.LM || {};
         const autoTag = msg.autonomous === true
           ? '<span class="chat-auto-tag">' + E(T('chat.duoAutoTag')) + '</span>'
           : '';
+        const isPlanProposal = msg.kind === 'plan_proposal' && msg.planMeta && LM.PlanViews && LM.PlanViews.renderChatProposalCard;
+        const msgBodyHtml = isPlanProposal
+          ? LM.PlanViews.renderChatProposalCard(msg, threadId)
+          : ('<div class="chat-txt">' + textHtml + '</div>');
         return sep +
-          '<div class="chat-msg in chat-msg-enter chat-sender-' + E(avMeta.accent) + (isPinned ? ' is-pinned' : '') + (isMatched ? ' is-match' : '') + (isFocused ? ' is-focused' : '') + '" data-msg-id="' + E(msg.id) + '">' +
+          '<div class="chat-msg in chat-msg-enter chat-sender-' + E(avMeta.accent) + (isPlanProposal ? ' is-plan-msg' : '') + (isPinned ? ' is-pinned' : '') + (isMatched ? ' is-match' : '') + (isFocused ? ' is-focused' : '') + '" data-msg-id="' + E(msg.id) + '">' +
             avBlock +
             '<div class="chat-in-col">' +
-              '<div class="chat-bubble in">' +
+              '<div class="chat-bubble in' + (isPlanProposal ? ' has-plan-card' : '') + '">' +
                 '<div class="chat-bubble-top">' +
                   '<span class="chat-sender-wrap">' + senderBlock + autoTag + '</span>' +
                   menuBtn +
                 '</div>' +
-                '<div class="chat-txt">' + textHtml + '</div>' +
+                msgBodyHtml +
                 fallbackHtml +
                 '<div class="chat-meta">' + pinSpan + editedSpan + '<span class="chat-time">' + E(formatTime(msg.ts)) + '</span></div>' +
               '</div>' +
@@ -956,6 +960,15 @@ window.LM = window.LM || {};
             : ''))
         : '';
 
+      const planStripHtml = (LM.PlanViews && LM.PlanViews.renderChatHeaderBtn)
+        ? '<div class="plan-chat-strip">' +
+            LM.PlanViews.renderChatHeaderBtn(threadId) +
+            (LM.PlanStore && LM.PlanStore.getActivePlan && LM.PlanStore.getActivePlan()
+              ? '<a class="plan-chat-active-pill" href="#/progress">' + E(T('plan.dayBadge', { cur: String(LM.PlanStore.getCurrentDayNumber(LM.PlanStore.getActivePlan())).padStart(2, '0'), total: 30 })) + '</a>'
+              : '') +
+          '</div>'
+        : '';
+
       return '<section class="chat-thread chat-theme-' + E(meta.accent) + '" data-thread-id="' + E(threadId) + '">' +
         dropOverlayHtml +
         '<header class="chat-head">' +
@@ -968,6 +981,7 @@ window.LM = window.LM || {};
             '<button type="button" class="iconbtn chat-head-btn" data-act="thread-menu" data-thread-id="' + E(threadId) + '" aria-label="' + E(T('chat.threadMenuAria')) + '">' + I('dots', { size: 16 }) + '</button>' +
           '</div>' +
         '</header>' +
+        planStripHtml +
         searchBarHtml +
         pinBarHtml +
         stageNotice +

@@ -15,6 +15,7 @@ window.LM = window.LM || {};
   const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
   const inFlight = new Map(); // threadId -> { msgId, startedAt, text, controller, delayTimer, epoch, ... }
+  const planInFlight = new Set(); // threadId strings currently generating/revising a plan
   const pendingMediaByMsgId = new Map(); // msgId -> { image: { mimeType, dataBase64, sizeBytes, name }, explicitConsent: true }
   const sessionPreviewsByMsgId = new Map(); // msgId -> previewUrl (RAM only, never persisted)
   let lastSubmitted = { threadId: '', text: '', ts: 0 };
@@ -2006,6 +2007,250 @@ window.LM = window.LM || {};
     sendTrio(rawText, opts) { return this.sendThread('trio', rawText, opts); },
     retryTrio(msgId, targetSender) { return this.retryThread('trio', msgId, targetSender); },
     editAndResendTrio(userMsgId, rawText) { return this.editAndResendThread('trio', userMsgId, rawText); },
-    regenerateTrio(assistantMsgId) { return this.regenerateThread('trio', assistantMsgId); }
+    regenerateTrio(assistantMsgId) { return this.regenerateThread('trio', assistantMsgId); },
+
+    getThreadParticipatingMentors(threadId) {
+      const tid = normalizeThreadId(threadId);
+      if (tid === 'barrett') return ['barrett'];
+      if (tid === 'chico') return ['chico'];
+      if (tid === 'sean') return ['sean'];
+      if (tid === 'duo') return ['barrett', 'chico'];
+      if (tid === 'trio') return ['barrett', 'chico', 'sean'];
+      return getAllowedGroupTargets(tid);
+    },
+
+    isPlanBusy(threadId) {
+      return planInFlight.has(normalizeThreadId(threadId));
+    },
+
+    async generatePersonalPlan(opts) {
+      opts = opts || {};
+      const tid = normalizeThreadId(opts.threadId);
+      if (planInFlight.has(tid)) {
+        return {
+          ok: false,
+          error: normalizeError({ threadId: tid, code: 'DUPLICATE_IN_FLIGHT', status: 409, retryable: true, retryAfterSec: 3 })
+        };
+      }
+      const goalDescription = String(opts.goalDescription || '').trim();
+      if (!goalDescription || goalDescription.length < 3) {
+        return {
+          ok: false,
+          error: normalizeError({ threadId: tid, code: 'EMPTY_GOAL', status: 400, retryable: false, overrideMessage: t('plan.err.emptyGoal') })
+        };
+      }
+
+      const mentors = Array.isArray(opts.participatingMentorIds) && opts.participatingMentorIds.length
+        ? opts.participatingMentorIds.filter(m => m === 'barrett' || m === 'chico' || m === 'sean')
+        : this.getThreadParticipatingMentors(tid);
+
+      const rawImages = Array.isArray(opts.images) ? opts.images.slice(0, 3) : [];
+      const cleanImages = [];
+      for (let i = 0; i < rawImages.length; i += 1) {
+        const chk = validateImagePayload(rawImages[i]);
+        if (!chk.ok) {
+          return { ok: false, error: normalizeError({ threadId: tid, code: chk.code, status: chk.status, retryable: false }) };
+        }
+        cleanImages.push(chk.image);
+      }
+      if (cleanImages.length > 0 && opts.explicitConsent !== true) {
+        return { ok: false, error: normalizeError({ threadId: tid, code: 'CONSENT_REQUIRED', status: 400, retryable: false }) };
+      }
+
+      planInFlight.add(tid);
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = setTimeout(() => { if (controller) controller.abort(); }, 70000);
+
+      try {
+        const clientId = LM.ChatStore ? LM.ChatStore.getClientId() : 'asc_guest';
+        const lang = LM.I18n ? LM.I18n.lang() : 'ru';
+        const cultureMode = buildCultureMode();
+        const allowCloudflareFallback = cleanImages.length === 0 && isCloudflareFallbackConsented();
+        const conversationContext = buildHistory(tid, null, {});
+
+        const parsedRes = await requestJson('/api/plan/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller ? controller.signal : undefined,
+          body: JSON.stringify({
+            clientId: clientId,
+            lang: lang,
+            cultureMode: cultureMode,
+            participatingMentorIds: mentors,
+            goalDescription: goalDescription,
+            preferences: opts.preferences || {},
+            images: cleanImages,
+            explicitConsent: cleanImages.length > 0 ? true : undefined,
+            conversationContext: conversationContext,
+            mode: opts.mode === 'replace' ? 'replace' : 'new',
+            allowCloudflareFallback: allowCloudflareFallback
+          })
+        });
+
+        if (parsedRes.ok && parsedRes.json && parsedRes.json.ok && parsedRes.json.data && parsedRes.json.data.plan) {
+          const genPlan = parsedRes.json.data.plan;
+          const proposal = LM.PlanStore
+            ? LM.PlanStore.saveProposal({
+                threadId: tid,
+                proposalType: opts.mode === 'replace' ? 'replace' : 'new',
+                participatingMentorIds: mentors,
+                goalDescription: goalDescription,
+                preferences: opts.preferences || {},
+                plan: genPlan
+              })
+            : { id: 'prop_' + Date.now(), participatingMentorIds: mentors, proposalType: opts.mode === 'replace' ? 'replace' : 'new', plan: genPlan };
+
+          if (LM.ChatStore && LM.ChatStore.addPlanProposalMessage) {
+            LM.ChatStore.addPlanProposalMessage(tid, proposal, mentors[0], genPlan.title);
+          }
+          return { ok: true, proposal: proposal, meta: parsedRes.json.meta || {} };
+        }
+
+        const failFields = extractHttpFailureFields(parsedRes);
+        return { ok: false, error: normalizeError(Object.assign({ threadId: tid }, failFields)) };
+      } catch (err) {
+        const isAbort = err && err.name === 'AbortError';
+        return {
+          ok: false,
+          error: normalizeError({
+            threadId: tid,
+            code: isAbort ? 'CLIENT_TIMEOUT' : 'NETWORK_ERROR',
+            status: isAbort ? 504 : 0,
+            retryable: true
+          })
+        };
+      } finally {
+        clearTimeout(timer);
+        planInFlight.delete(tid);
+      }
+    },
+
+    async revisePersonalPlan(opts) {
+      opts = opts || {};
+      const tid = normalizeThreadId(opts.threadId);
+      if (planInFlight.has(tid)) {
+        return {
+          ok: false,
+          error: normalizeError({ threadId: tid, code: 'DUPLICATE_IN_FLIGHT', status: 409, retryable: true, retryAfterSec: 3 })
+        };
+      }
+      const changeRequest = String(opts.changeRequest || '').trim();
+      if (!changeRequest || changeRequest.length < 3) {
+        return {
+          ok: false,
+          error: normalizeError({ threadId: tid, code: 'EMPTY_CHANGE_REQUEST', status: 400, retryable: false, overrideMessage: t('plan.err.emptyChanges') })
+        };
+      }
+
+      const parentProp = opts.proposalId && LM.PlanStore ? LM.PlanStore.getProposal(opts.proposalId) : null;
+      const targetPlan = opts.targetPlanId && LM.PlanStore
+        ? LM.PlanStore.getPlanById(opts.targetPlanId)
+        : (LM.PlanStore ? LM.PlanStore.getActivePlan() : null);
+      const isActivePlanRevision = Boolean(opts.isActivePlanRevision && targetPlan);
+      const basePlan = isActivePlanRevision ? targetPlan : (opts.basePlan || (parentProp && parentProp.plan));
+      if (!basePlan || !Array.isArray(basePlan.days) || basePlan.days.length !== 30) {
+        return {
+          ok: false,
+          error: normalizeError({ threadId: tid, code: 'INVALID_BASE_PLAN', status: 400, retryable: false, overrideMessage: t('plan.err.noBasePlan') })
+        };
+      }
+
+      const mentors = Array.isArray(opts.participatingMentorIds) && opts.participatingMentorIds.length
+        ? opts.participatingMentorIds.filter(m => m === 'barrett' || m === 'chico' || m === 'sean')
+        : this.getThreadParticipatingMentors(tid);
+      const addMentors = Array.isArray(opts.addMentors)
+        ? opts.addMentors.filter(m => m === 'barrett' || m === 'chico' || m === 'sean')
+        : [];
+
+      const rawImages = Array.isArray(opts.images) ? opts.images.slice(0, 3) : [];
+      const cleanImages = [];
+      for (let i = 0; i < rawImages.length; i += 1) {
+        const chk = validateImagePayload(rawImages[i]);
+        if (!chk.ok) {
+          return { ok: false, error: normalizeError({ threadId: tid, code: chk.code, status: chk.status, retryable: false }) };
+        }
+        cleanImages.push(chk.image);
+      }
+      if (cleanImages.length > 0 && opts.explicitConsent !== true) {
+        return { ok: false, error: normalizeError({ threadId: tid, code: 'CONSENT_REQUIRED', status: 400, retryable: false }) };
+      }
+
+      planInFlight.add(tid);
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = setTimeout(() => { if (controller) controller.abort(); }, 70000);
+
+      try {
+        const clientId = LM.ChatStore ? LM.ChatStore.getClientId() : 'asc_guest';
+        const lang = LM.I18n ? LM.I18n.lang() : 'ru';
+        const cultureMode = buildCultureMode();
+        const allowCloudflareFallback = cleanImages.length === 0 && isCloudflareFallbackConsented();
+        const curDay = (isActivePlanRevision && LM.PlanStore) ? LM.PlanStore.getCurrentDayNumber(basePlan) : 1;
+
+        const parsedRes = await requestJson('/api/plan/revise', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller ? controller.signal : undefined,
+          body: JSON.stringify({
+            clientId: clientId,
+            lang: lang,
+            cultureMode: cultureMode,
+            participatingMentorIds: mentors,
+            addMentors: addMentors,
+            isActivePlanRevision: isActivePlanRevision,
+            currentDay: curDay,
+            changeRequest: changeRequest,
+            basePlan: basePlan,
+            images: cleanImages,
+            explicitConsent: cleanImages.length > 0 ? true : undefined,
+            allowCloudflareFallback: allowCloudflareFallback
+          })
+        });
+
+        if (parsedRes.ok && parsedRes.json && parsedRes.json.ok && parsedRes.json.data && parsedRes.json.data.plan) {
+          const revPlan = parsedRes.json.data.plan;
+          const proposalType = addMentors.length
+            ? 'add_mentor'
+            : (isActivePlanRevision ? 'revise_active' : 'revise_proposal');
+          const effectiveMentors = Array.from(new Set([].concat(mentors, addMentors)));
+          const proposal = LM.PlanStore
+            ? LM.PlanStore.saveProposal({
+                threadId: tid,
+                proposalType: proposalType,
+                targetPlanId: isActivePlanRevision ? basePlan.id : (parentProp && parentProp.targetPlanId),
+                parentProposalId: parentProp ? parentProp.id : null,
+                participatingMentorIds: mentors,
+                addMentors: addMentors,
+                goalDescription: (parentProp && parentProp.goalDescription) || (basePlan.goals && basePlan.goals.summary) || '',
+                preferences: (parentProp && parentProp.preferences) || basePlan.preferences || {},
+                changeRequest: changeRequest,
+                revisionSummary: parsedRes.json.data.revisionSummary || revPlan.revisionSummary || changeRequest,
+                plan: revPlan
+              })
+            : { id: 'prop_' + Date.now(), participatingMentorIds: effectiveMentors, proposalType: proposalType, plan: revPlan };
+
+          if (LM.ChatStore && LM.ChatStore.addPlanProposalMessage) {
+            LM.ChatStore.addPlanProposalMessage(tid, proposal, addMentors[0] || mentors[0], revPlan.title);
+          }
+          return { ok: true, proposal: proposal, meta: parsedRes.json.meta || {} };
+        }
+
+        const failFields = extractHttpFailureFields(parsedRes);
+        return { ok: false, error: normalizeError(Object.assign({ threadId: tid }, failFields)) };
+      } catch (err) {
+        const isAbort = err && err.name === 'AbortError';
+        return {
+          ok: false,
+          error: normalizeError({
+            threadId: tid,
+            code: isAbort ? 'CLIENT_TIMEOUT' : 'NETWORK_ERROR',
+            status: isAbort ? 504 : 0,
+            retryable: true
+          })
+        };
+      } finally {
+        clearTimeout(timer);
+        planInFlight.delete(tid);
+      }
+    }
   };
 })();

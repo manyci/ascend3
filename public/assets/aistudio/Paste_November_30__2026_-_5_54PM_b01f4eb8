@@ -1,0 +1,891 @@
+# ASCEND — Personalized 30-Day Plan System
+## Complete Feature Implementation Specification
+
+### PROJECT OBJECTIVE
+
+Implement a complete Personalized Plan Generator integrated into the existing ASCEND application.
+
+The feature must allow users to create personalized 30-day self-improvement programs through conversations with their existing AI mentors: Barrett, Chico and Sean.
+
+Users should be able to discuss their goals with one mentor, two mentors in Duo Mode, or all three mentors in Trio Mode. The participating mentor or mentors must generate a personalized program based on the user's goals and their respective specializations.
+
+After reviewing and approving the proposed plan, the user receives a personalized daily schedule displayed on the Home Dashboard and a complete 30-day schedule accessible through the Progress tab.
+
+IMPORTANT:
+This is an extension of the existing application, not a redesign or a new application.
+
+Before implementing anything, inspect the existing project architecture, components, data models, chat implementation, mentor configurations, task system, navigation and localization. Reuse existing functionality wherever possible.
+
+Do not replace existing systems with unnecessary new implementations.
+
+---
+
+# 1. EXISTING MENTORS — PRESERVE THEIR IDENTITY
+
+ASCEND already has three implemented mentors. Do not create new mentors, replace their personalities or modify their existing specializations.
+
+Preserve their existing avatars, names, visual identities, personalities, prompts, chat histories and color coding.
+
+### Barrett — Fire Trainer
+
+Specialization:
+- Skincare and personal care.
+- Haircare and hair health.
+- Body care.
+- Personal grooming.
+- Relevant daily care routines and habits.
+
+Barrett must generate tasks exclusively related to his established specialization.
+
+### Chico — Water Trainer
+
+Specialization:
+- Personal style.
+- Clothing and wardrobe.
+- Outfit recommendations.
+- Fashion aesthetics.
+- Personal appearance through clothing and styling.
+
+Chico must generate tasks exclusively related to his established specialization.
+
+### Sean — Editorial Mentor
+
+Specialization:
+- Charisma.
+- Personal presentation.
+- Composure and self-expression.
+- Cut and tailoring.
+- Relevant communication and presentation habits.
+
+Sean must generate tasks exclusively related to his established specialization.
+
+### Mentor collaboration rules
+
+The existing chat system supports:
+- Individual conversations.
+- Duo Mode.
+- Trio Mode.
+
+The new functionality must work with all these conversation types.
+
+The participants of the current conversation determine which mentors can contribute to the generated plan.
+
+Never automatically add tasks from mentors who are not participants in the plan creation conversation.
+
+---
+
+# 2. CREATE PERSONAL PLAN BUTTON
+
+Add a new button called:
+
+**Create Personal Plan**
+
+The button must be available in:
+
+1. Barrett's individual chat.
+2. Chico's individual chat.
+3. Sean's individual chat.
+4. Every existing Duo Mode conversation.
+5. Every existing Trio Mode conversation.
+
+Integrate the button naturally into the existing chat interface.
+
+Design requirements:
+- Preserve the existing dark interface.
+- Use ASCEND's existing orange accent color.
+- Maintain the current typography, spacing and visual hierarchy.
+- Make the button clearly recognizable without making it visually dominant.
+- Ensure it works on both desktop and mobile layouts.
+
+Do not create duplicate chat systems or separate mentor interfaces.
+
+### Button behavior
+
+When clicked, open a dedicated plan creation interface associated with the current conversation.
+
+Automatically identify and store the participating mentor IDs.
+
+For example:
+- Barrett chat → Barrett only.
+- Chico chat → Chico only.
+- Sean chat → Sean only.
+- Barrett + Chico → Barrett and Chico.
+- Barrett + Sean → Barrett and Sean.
+- Chico + Sean → Chico and Sean.
+- Trio → Barrett, Chico and Sean.
+
+The user should not need to select the mentors manually.
+
+---
+
+# 3. PERSONAL PLAN CREATION INTERFACE
+
+Create a clean and intuitive interface where users can describe their goals.
+
+The interface should contain:
+
+### A. Goal description
+
+Provide a large text input with a placeholder such as:
+
+"Describe what you want to improve about yourself. Tell your mentors about your goals, priorities and what you would like to achieve over the next 30 days."
+
+Users must be able to describe their goals in natural language.
+
+Examples:
+- I want to improve my skin and hair.
+- I want to develop a better personal style.
+- I want to improve my charisma and confidence.
+- I want to improve several aspects of my appearance and lifestyle.
+
+### B. Optional photo attachment
+
+Allow users to attach one or more personal photographs if they wish.
+
+Important:
+- Photo attachment must be completely optional.
+- Users must be able to generate a plan without uploading photographs.
+- Use the existing application's supported attachment and image processing mechanisms.
+- Do not expose uploaded photographs to mentors who are not participating in the conversation.
+- Do not automatically save photographs as permanent profile images.
+
+Mentors may use photographs as additional context when making appropriate recommendations, but must not claim to diagnose medical conditions or determine precise anatomical characteristics from photographs.
+
+### C. Additional information
+
+Allow the user to optionally provide:
+- Current experience level.
+- Available time per day.
+- Personal preferences.
+- Current routine.
+- Relevant limitations.
+- Areas they consider their highest priorities.
+
+Do not force users to complete every field.
+
+The goal is to make plan creation easy and conversational rather than turning it into a complicated questionnaire.
+
+### D. Generate button
+
+Add a primary button:
+
+**Generate My Personal Plan**
+
+When clicked:
+1. Validate the user's goal description.
+2. Retrieve the participating mentors.
+3. Collect the relevant conversation context.
+4. Send the request to the existing AI mentor system.
+5. Generate a structured 30-day plan.
+6. Present the resulting plan in the current conversation.
+
+The plan generation process must use the existing mentor AI infrastructure wherever possible.
+
+---
+
+# 4. PERSONALIZED PLAN GENERATION ENGINE
+
+This is the core functionality.
+
+The system must generate one unified plan based on the participating mentors and their specializations.
+
+Do not simply concatenate three independent lists of recommendations.
+
+Each mentor must contribute only to their own area of expertise.
+
+### Individual mentor plans
+
+If the user creates a plan with Barrett:
+- Generate skincare tasks.
+- Generate haircare tasks.
+- Generate body care and grooming tasks.
+- Generate other relevant activities within Barrett's specialization.
+
+If the user creates a plan with Chico:
+- Generate wardrobe tasks.
+- Generate style development activities.
+- Generate outfit planning tasks.
+- Generate other relevant activities within Chico's specialization.
+
+If the user creates a plan with Sean:
+- Generate charisma development tasks.
+- Generate personal presentation activities.
+- Generate composure and communication exercises.
+- Generate other relevant activities within Sean's specialization.
+
+### Duo Mode
+
+The plan must combine the specializations of exactly the two participating mentors.
+
+Examples:
+
+Barrett + Chico:
+- Skincare.
+- Haircare.
+- Personal grooming.
+- Wardrobe improvements.
+- Style development.
+
+Barrett + Sean:
+- Skincare.
+- Haircare.
+- Grooming.
+- Charisma.
+- Personal presentation.
+
+Chico + Sean:
+- Personal style.
+- Wardrobe.
+- Outfit planning.
+- Charisma.
+- Composure.
+- Personal presentation.
+
+Do not introduce tasks from the third mentor.
+
+### Trio Mode
+
+When the user creates a plan with all three mentors, generate a unified program combining:
+- Barrett's skincare, haircare and personal care recommendations.
+- Chico's style and wardrobe recommendations.
+- Sean's charisma, presentation and composure recommendations.
+
+Avoid duplicate or conflicting tasks.
+
+### Plan generation requirements
+
+Every plan must:
+- Last 30 days.
+- Reflect the user's stated goals.
+- Consider the user's available time.
+- Contain realistic activities.
+- Have a logical progression.
+- Include appropriate recovery days when necessary.
+- Avoid repetitive tasks without a clear purpose.
+- Avoid unrealistic promises or unsupported appearance transformations.
+
+The number of tasks must be determined dynamically.
+
+IMPORTANT:
+There must be NO fixed number of daily tasks.
+
+Some days may contain one task, other days may contain three, five or more tasks depending on the user's personalized schedule.
+
+Some days may be designated as recovery days or have no scheduled activities when appropriate.
+
+Never automatically generate four tasks per day.
+
+The AI must determine the appropriate number of activities based on the actual program.
+
+---
+
+# 5. STRUCTURED PLAN DATA
+
+Do not store the generated program exclusively as a block of chat text.
+
+Create a structured, persistent plan representation using the existing database and data architecture.
+
+Adapt the following conceptual structure to the project's existing conventions:
+
+PersonalPlan:
+- id
+- userId
+- title
+- description
+- durationDays
+- participatingMentorIds
+- createdAt
+- approvedAt
+- startDate
+- status
+- currentDay
+- version
+- goals
+- preferences
+- days
+
+Each day should contain:
+
+PlanDay:
+- dayNumber
+- date
+- title
+- description
+- focusAreas
+- tasks
+- estimatedTotalDuration
+- completionStatus
+
+Each task should contain:
+
+PlanTask:
+- id
+- title
+- description
+- category
+- mentorId
+- estimatedDuration
+- instructions
+- linkedExerciseId (optional)
+- completionStatus
+- completedAt
+
+Use stable IDs for plans, days and tasks.
+
+The data structure must support variable task counts, multiple mentors, editing, versioning and progress tracking.
+
+Do not introduce a new database if the application already has a suitable persistence solution.
+
+Ensure that user-specific plans are isolated and cannot be accessed by other users.
+
+---
+
+# 6. PLAN PREVIEW AND APPROVAL
+
+After generation, the mentor or mentors must send the proposed program directly into the existing conversation.
+
+Display it as a dedicated, visually polished plan card rather than an ordinary long chat message.
+
+The preview should contain:
+
+- Plan title.
+- 30-day duration.
+- Participating mentors.
+- Main objectives.
+- Areas of focus.
+- Daily schedule overview.
+- Estimated daily time.
+- Number of scheduled tasks for each day.
+
+Provide three actions:
+
+**1. Approve & Add to Home**
+
+The user approves the proposed program.
+
+Only after approval:
+- Save the plan as active.
+- Connect it to the user's account.
+- Set its start date.
+- Activate the daily schedule.
+- Replace the standard Today's Tasks display with the approved personalized schedule.
+- Make the complete plan available in the Progress tab.
+
+**2. Request Changes**
+
+The user can request modifications through the existing chat.
+
+Examples:
+- Reduce the daily workload.
+- Add more skincare activities.
+- Change the priorities.
+- Make the program more focused on style.
+- Reduce the time required each day.
+
+The participating mentors must revise the proposed plan according to their respective specializations.
+
+The revised version must be presented for approval again.
+
+Do not activate an unapproved revision.
+
+**3. Cancel**
+
+Discard the proposal without changing the currently active plan or the existing default task system.
+
+IMPORTANT:
+Generating or previewing a plan must never automatically activate it.
+
+Explicit user approval is required.
+
+---
+
+# 7. HOME DASHBOARD — TODAY'S TASKS
+
+Integrate the active personalized plan into the existing Home Dashboard.
+
+Do not redesign the entire Home screen.
+
+Keep the existing layout, branding, navigation and other dashboard elements.
+
+When a personalized plan is active, the Today's Tasks section must become dynamically populated using the current day of that plan.
+
+Display:
+
+- Current plan day (for example, DAY 08 / 30).
+- Overall plan progress.
+- Daily completion progress.
+- Today's scheduled tasks.
+- Task categories.
+- Estimated time for each task.
+- Relevant mentor attribution where appropriate.
+
+### Dynamic task count
+
+The number of tasks must always come from the approved plan.
+
+Examples:
+- Day 1: 2 tasks.
+- Day 2: 5 tasks.
+- Day 3: 1 task.
+- Day 4: 3 tasks.
+- Day 5: Recovery day.
+
+These are illustrative examples, not fixed limits.
+
+Never create empty placeholder tasks just to reach a predetermined number.
+
+### Task interactions
+
+Each task should be interactive.
+
+When the user clicks a task:
+- Open the corresponding exercise, guide or activity if an existing implementation is available.
+- Otherwise, open a detailed task view with its instructions.
+- Allow the user to mark the task as completed where appropriate.
+
+When an existing exercise or activity is completed, update its corresponding task automatically whenever a reliable completion event is available.
+
+Do not mark tasks completed merely because the user opened them.
+
+### Daily completion
+
+Display a progress indicator showing completed tasks versus scheduled tasks.
+
+When all scheduled tasks for the day are completed:
+- Show a clear completion state.
+- Trigger an appropriate subtle animation.
+- Update the plan's progress.
+- Award XP only if this is compatible with the existing XP system.
+
+Avoid duplicating XP rewards when users revisit completed tasks.
+
+---
+
+# 8. PROGRESS TAB — FULL 30-DAY PLAN
+
+Integrate a dedicated Personal Plan section into the existing Progress tab.
+
+This is where users can inspect their entire program.
+
+Create a polished 30-day calendar or timeline.
+
+Display:
+- All 30 days.
+- Current day.
+- Completed days.
+- Upcoming days.
+- Recovery days.
+- Daily focus areas.
+- Daily task counts.
+- Completion statistics.
+
+Use clear visual states:
+
+- Completed: visually distinguishable.
+- Current day: highlighted using ASCEND's orange accent.
+- Upcoming: neutral appearance.
+- Recovery: clearly identified.
+
+### Day details
+
+When a user selects any day, open its details.
+
+Display:
+- Day title.
+- Main objectives.
+- All scheduled tasks for that day.
+- Task descriptions.
+- Instructions.
+- Estimated time.
+- Responsible mentor.
+
+Users should be able to inspect future days without accidentally changing their completion status.
+
+Allow users to navigate between days easily.
+
+### Plan overview
+
+At the top of the screen display:
+- Plan name.
+- Start date.
+- End date.
+- Overall completion percentage.
+- Number of completed days.
+- Number of remaining days.
+- Participating mentors.
+
+The Progress tab must show the actual approved plan, not a separately generated or inconsistent version.
+
+---
+
+# 9. MODIFYING AN ACTIVE PLAN THROUGH MENTOR CHATS
+
+Users must be able to adjust their existing active plan through conversations with the relevant mentors.
+
+Examples:
+
+A user with an active Barrett + Chico plan opens Barrett's chat and says:
+
+"I want to change my skincare routine and reduce the number of daily activities."
+
+Barrett should be able to propose changes to his own tasks without modifying Chico's style-related tasks.
+
+If the user asks Chico to change their wardrobe activities, only Chico's relevant part should be revised.
+
+If the user discusses changes in Duo or Trio Mode, the participating mentors may coordinate a broader revision.
+
+### Important modification workflow
+
+1. Identify the active plan.
+2. Identify which mentor or mentors are participating in the conversation.
+3. Retrieve the relevant plan sections.
+4. Generate proposed changes.
+5. Show the user what will change.
+6. Ask for approval.
+7. Apply approved changes.
+8. Update the Home Dashboard and Progress tab.
+
+Do not silently overwrite the active plan.
+
+### Plan versioning
+
+Preserve previous approved versions or an equivalent change history.
+
+Store:
+- Previous plan version.
+- New plan version.
+- Modification date.
+- Participating mentors.
+- Description of changes.
+
+Maintain completed task history.
+
+Never erase completed activities when modifying future tasks.
+
+Changes should normally affect upcoming days, not rewrite the user's historical progress.
+
+If a user explicitly requests a change to an existing day's schedule, handle that separately and clearly.
+
+---
+
+# 10. HANDLING USERS WITHOUT A PERSONALIZED PLAN
+
+This requirement is critical.
+
+ASCEND already has an existing Today's Tasks system.
+
+Preserve it completely.
+
+The behavior must be:
+
+IF the user has no active approved personalized plan:
+- Display the existing standard Today's Tasks.
+- Preserve the existing functionality.
+- Do not force plan creation.
+- Do not display an empty personalized plan.
+
+IF the user approves a personalized plan:
+- Use the personalized plan as the source for Today's Tasks.
+- Display the corresponding day.
+- Keep the complete schedule accessible through Progress.
+
+IF the personalized plan is paused, cancelled or completed:
+- Follow the appropriate existing application state.
+- Do not accidentally delete the user's historical data.
+
+The standard task system must remain available as a fallback.
+
+---
+
+# 11. PLAN LIFECYCLE AND EDGE CASES
+
+Implement reliable handling of the following scenarios:
+
+### A. User creates a plan with one mentor and later adds another
+
+Example:
+The user first approves a Barrett plan.
+
+Later, they decide to work with Chico.
+
+Offer the ability to:
+- Add Chico's specialization to the existing plan.
+- Generate a revised combined plan.
+- Review the proposed changes.
+- Approve the updated version.
+
+Do not accidentally delete Barrett's existing tasks.
+
+### B. User already has an active plan
+
+If the user tries to create another plan, clearly explain that they already have an active program.
+
+Offer appropriate actions:
+- Revise the existing plan.
+- Create a replacement proposal.
+- Keep the current plan unchanged.
+
+Never activate two conflicting daily schedules simultaneously unless the existing architecture explicitly supports multiple independent plans.
+
+### C. Missed days
+
+Do not automatically mark missed activities as completed.
+
+Allow the system to adapt upcoming tasks if the user requests it or if the existing plan logic supports a reasonable adjustment.
+
+Do not force users to complete every missed activity on the following day.
+
+### D. Time zones and dates
+
+Use the user's configured timezone when determining the current plan day.
+
+Use a consistent start date and date calculation mechanism.
+
+Avoid shifting the plan day unexpectedly because of UTC conversion or daylight saving changes.
+
+### E. Application reloads
+
+The active plan, approval status, task completion and current day must persist after:
+- Refreshing the application.
+- Closing and reopening the application.
+- Logging in from another supported device.
+
+Do not rely exclusively on temporary frontend state.
+
+---
+
+# 12. AI BEHAVIOR, SAFETY AND CONTENT QUALITY
+
+The AI mentors must generate practical and realistic recommendations.
+
+They must:
+- Respect their existing specializations.
+- Use the user's actual goals.
+- Avoid inventing completed activities.
+- Avoid generating contradictory instructions.
+- Explain the purpose of recommended activities.
+- Respect user limitations and available time.
+
+For appearance-related recommendations:
+- Do not promise changes to bone structure, eye shape or permanent facial proportions.
+- Distinguish evidence-based care from speculative aesthetic claims.
+- Avoid aggressive massage techniques or unsafe exercise instructions.
+- Do not diagnose skin or medical conditions from photographs.
+
+For fitness-related activities:
+- Adapt intensity to the user's experience and limitations.
+- Include recovery when appropriate.
+- Avoid excessive training volume.
+
+If the user's request is unclear, mentors should ask relevant follow-up questions before generating an unrealistic program.
+
+Do not force every user to upload a photograph or disclose sensitive personal information.
+
+---
+
+# 13. UI/UX AND DESIGN REQUIREMENTS
+
+Maintain ASCEND's existing design language.
+
+The application currently uses:
+- Dark backgrounds.
+- Orange accent colors.
+- Minimalist premium styling.
+- Existing mentor-specific visual identities.
+- Rounded cards and structured content.
+- Existing bottom navigation.
+
+Preserve these characteristics.
+
+### Create Personal Plan
+
+Make the new button visually integrated into existing chat screens.
+
+### Plan Preview
+
+Use a dedicated card with a clear hierarchy and approval actions.
+
+### Today's Tasks
+
+Make the personalized plan the main focus of the existing task section without rebuilding the entire Home Dashboard.
+
+### Progress
+
+Create an elegant overview of the 30-day schedule.
+
+Use:
+- Progress bars.
+- Calendar or timeline components.
+- Clear day states.
+- Subtle transitions.
+- Consistent category indicators.
+
+Avoid excessive decorative elements, unnecessary animations and crowded layouts.
+
+The interface must work responsively on mobile and desktop.
+
+---
+
+# 14. LOCALIZATION
+
+ASCEND supports Russian and English.
+
+Implement complete localization for every new interface element.
+
+Translate:
+- Create Personal Plan.
+- Generate My Personal Plan.
+- Approve & Add to Home.
+- Request Changes.
+- Cancel.
+- Today's Tasks.
+- Personal Plan.
+- Full Plan.
+- Day numbers.
+- Completion statuses.
+- Task categories.
+- Progress indicators.
+- Error messages.
+- Confirmation messages.
+- Empty states.
+- All relevant instructions.
+
+Do not hardcode new interface text in only one language.
+
+Reuse the existing localization architecture.
+
+Generated task content should follow the user's currently selected application language.
+
+---
+
+# 15. TECHNICAL IMPLEMENTATION REQUIREMENTS
+
+Before making changes:
+
+1. Inspect the existing project.
+2. Identify the current mentor chat architecture.
+3. Identify how individual, Duo and Trio conversations are represented.
+4. Inspect existing AI prompts and mentor specializations.
+5. Identify the existing task data model.
+6. Inspect the Home Dashboard and Progress tab.
+7. Identify the database and persistence mechanisms.
+8. Identify existing localization and authentication systems.
+
+Then implement the feature using the project's existing architecture and coding conventions.
+
+### Architecture principles
+
+- Reuse existing mentor instances and conversation IDs.
+- Reuse existing authentication and user identification.
+- Reuse existing task and exercise components.
+- Avoid unnecessary dependencies.
+- Avoid creating duplicate data stores.
+- Keep plan generation logic separate from UI presentation.
+- Validate all generated plan data before saving.
+- Persist approval and completion states.
+- Handle API errors and incomplete AI responses gracefully.
+- Prevent duplicate plan creation from repeated button clicks.
+- Ensure that plan generation does not accidentally overwrite existing data.
+
+If AI generation fails, preserve the current active plan and show an understandable error message.
+
+Do not present an unvalidated or partially generated plan as ready for approval.
+
+---
+
+# 16. TESTING AND ACCEPTANCE CRITERIA
+
+After implementation, test the entire workflow.
+
+### Mentor participation tests
+
+- Barrett individual chat generates a Barrett-only plan.
+- Chico individual chat generates a Chico-only plan.
+- Sean individual chat generates a Sean-only plan.
+- Each Duo combination generates a plan using exactly those two mentors.
+- Trio Mode generates a combined plan using all three mentors.
+
+### Approval tests
+
+- A generated plan does not become active automatically.
+- Approving a plan activates it.
+- Cancelling a proposal leaves the existing plan unchanged.
+- Requesting changes produces a revised proposal.
+- The revised proposal requires approval.
+
+### Task tests
+
+- Daily task counts are dynamic.
+- No fixed four-task limit exists.
+- Different days can contain different numbers of tasks.
+- Recovery days are supported.
+- Completed tasks persist.
+- Opening a task does not automatically mark it completed.
+- Existing exercise completion events update the appropriate task when supported.
+
+### Dashboard tests
+
+- Users without personalized plans still see their standard tasks.
+- Users with active plans see the correct daily tasks.
+- Progress updates correctly.
+- The correct plan day is displayed.
+
+### Modification tests
+
+- Barrett can modify his own plan sections.
+- Chico can modify his own plan sections.
+- Sean can modify his own plan sections.
+- Duo and Trio conversations can coordinate relevant changes.
+- Completed historical tasks remain preserved.
+- Changes require user approval.
+
+### Persistence tests
+
+- Plans survive page refreshes.
+- Plans survive logout and login.
+- Plans are correctly associated with their owners.
+- Timezone changes do not produce unexpected day shifts.
+
+### Localization tests
+
+- All new UI works in Russian.
+- All new UI works in English.
+- Generated plan content follows the selected language.
+
+---
+
+# 17. FINAL IMPLEMENTATION INSTRUCTIONS
+
+Implement the complete feature, not just a visual prototype.
+
+Do not stop after creating the Create Personal Plan button.
+
+The entire workflow must function:
+
+Chat → Create Personal Plan → Describe Goals → AI Generation → Plan Preview → User Approval → Save Active Plan → Home Dashboard → Progress → Plan Modification.
+
+Preserve all existing ASCEND functionality, mentor conversations, mentor personalities, exercise library, task system, navigation and design.
+
+Do not redesign unrelated screens.
+
+Do not remove or replace existing features.
+
+Prioritize data consistency, reliable state management, a functional user experience and seamless integration with the existing application.
+
+After implementation:
+1. Run the project's available build process.
+2. Check for syntax and compilation errors.
+3. Run relevant tests.
+4. Fix any errors introduced by the changes.
+5. Verify the complete plan creation and approval workflow.
+6. Confirm that the existing application functionality remains intact.
+
+At completion, provide a concise implementation report describing:
+- What was implemented.
+- Which existing components were reused.
+- How plan persistence works.
+- Which workflows were tested.
+- Whether the build and tests passed.
+- Any remaining limitations.
+
+The final result should feel like a native part of ASCEND, not an externally added feature.

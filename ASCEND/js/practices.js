@@ -123,6 +123,274 @@ window.LM = window.LM || {};
         }
       ]
     },
+    'face-eye-tracking': {
+      mode: 'Animated 2D technique · Head still',
+      steps: [
+        {
+          title: 'Neutral Head Lock',
+          kind: 'hold',
+          sec: 20,
+          demo: 'eye-tracking',
+          phases: ['Head still', 'Horizontal ↔', 'Vertical ↕'],
+          reps: 'Cervical still',
+          cue: 'Sit tall with your head completely still and eyes centered ahead before beginning slow eye movements.'
+        },
+        {
+          title: 'Smooth Left ↔ Right Tracking',
+          kind: 'reps',
+          sets: 1,
+          repsTarget: 8,
+          sec: 35,
+          demo: 'eye-tracking',
+          phases: ['Head still', 'Horizontal ↔', 'Vertical ↕'],
+          reps: '8 slow cycles',
+          cue: 'Glide your gaze smoothly left to right and back without jerking your eyes or turning your head.'
+        },
+        {
+          title: 'Smooth Up ↕ Down Tracking',
+          kind: 'reps',
+          sets: 1,
+          repsTarget: 8,
+          sec: 35,
+          demo: 'eye-tracking',
+          phases: ['Head still', 'Horizontal ↔', 'Vertical ↕'],
+          reps: '8 slow cycles',
+          cue: 'Move your eyes smoothly upward and downward within a comfortable range, then finish with soft relaxed blinks.'
+        }
+      ]
+    },
+    'face-eye-relaxation': {
+      mode: 'Animated 2D technique · Near-to-far reset',
+      steps: [
+        {
+          title: 'Notice Near Focus (~30 cm)',
+          kind: 'hold',
+          sec: 15,
+          demo: 'eye-relaxation',
+          phases: ['Near ~30 cm', 'Far 6m+', 'Soft blink'],
+          reps: 'Brief baseline',
+          cue: 'Pause screen reading and notice close-up visual tension around your eyes and forehead.'
+        },
+        {
+          title: 'Shift to Far Horizon (6 m+)',
+          kind: 'hold',
+          sec: 25,
+          demo: 'eye-relaxation',
+          phases: ['Near ~30 cm', 'Far 6m+', 'Soft blink'],
+          reps: '20+ sec hold',
+          cue: 'Let your gaze rest effortlessly on a distant window view or far wall (6 m+ away) so focusing muscles release.'
+        },
+        {
+          title: 'Slow Soft Blink & Brow Drop',
+          kind: 'hold',
+          sec: 20,
+          demo: 'eye-relaxation',
+          phases: ['Near ~30 cm', 'Far 6m+', 'Soft blink'],
+          reps: '4–5 slow blinks',
+          cue: 'Unfurrow your brow, drop your shoulders, and complete 4–5 slow, gentle blinks without squeezing eyelids shut.'
+        }
+      ]
+    },
+    'face-lymphatic-massage': {
+      mode: 'Animated 2D technique · Feather-light drainage',
+      steps: [
+        {
+          title: 'Center Face Outward',
+          kind: 'hold',
+          sec: 30,
+          demo: 'lymphatic-massage',
+          phases: ['Center → Out', 'Cheeks → Ears', 'Neck → Clavicles'],
+          reps: 'Feather light',
+          cue: 'On lubricated skin, sweep lightly from forehead center and nose sides outward toward the temples and ears.'
+        },
+        {
+          title: 'Cheeks → Preauricular Ears',
+          kind: 'hold',
+          sec: 35,
+          demo: 'lymphatic-massage',
+          phases: ['Center → Out', 'Cheeks → Ears', 'Neck → Clavicles'],
+          reps: '6–8 slow sweeps',
+          cue: 'Glide flat fingertips gently from center cheeks out toward the front of the ears without pulling skin.'
+        },
+        {
+          title: 'Lateral Neck → Clavicles',
+          kind: 'hold',
+          sec: 30,
+          demo: 'lymphatic-massage',
+          phases: ['Center → Out', 'Cheeks → Ears', 'Neck → Clavicles'],
+          reps: 'Sides only',
+          cue: 'Stroke softly down the sides of the neck toward the collarbones—never press the front of the throat. Temporary depuffing only.'
+        }
+      ]
+    },
+    'face-under-eye-massage': {
+      mode: 'Animated 2D technique · Zero eyeball pressure',
+      steps: [
+        {
+          title: 'Find Bony Orbital Rim',
+          kind: 'hold',
+          sec: 15,
+          demo: 'under-eye-massage',
+          phases: ['Bony rim', 'Feather sweep', 'No eye press'],
+          reps: 'Ring fingers',
+          cue: 'Rest ring fingertips lightly on the hard bone ridge beneath the eye socket—never touch or press the eyeball.'
+        },
+        {
+          title: 'Feather-Light Outward Sweep',
+          kind: 'reps',
+          sets: 1,
+          repsTarget: 8,
+          sec: 35,
+          demo: 'under-eye-massage',
+          phases: ['Bony rim', 'Feather sweep', 'No eye press'],
+          reps: '8 gentle passes',
+          cue: 'With moisturizer for slip, glide smoothly from inner bony rim outward toward the temples without tugging.'
+        },
+        {
+          title: 'Safety & Comfort Check',
+          kind: 'hold',
+          sec: 15,
+          demo: 'under-eye-massage',
+          phases: ['Bony rim', 'Feather sweep', 'No eye press'],
+          reps: 'Safety check',
+          cue: 'Remember: this gives temporary morning comfort only and cannot alter eye shape or bone structure.'
+        }
+      ]
+    },
+    'face-jawline-massage': {
+      mode: 'Animated 2D technique · Chin to ears',
+      steps: [
+        {
+          title: 'Chin Center Placement',
+          kind: 'hold',
+          sec: 15,
+          demo: 'jawline-massage',
+          phases: ['Chin anchor', 'Chin → Angle', 'Angle → Ears'],
+          reps: 'Unclenched jaw',
+          cue: 'Apply light moisturizer, unclench teeth (~2 mm gap), and rest index/middle fingertips gently beside the chin.'
+        },
+        {
+          title: 'Sweep Chin → Jaw Angles',
+          kind: 'reps',
+          sets: 1,
+          repsTarget: 8,
+          sec: 35,
+          demo: 'jawline-massage',
+          phases: ['Chin anchor', 'Chin → Angle', 'Angle → Ears'],
+          reps: '8 slow sweeps',
+          cue: 'Glide softly along the lower border of the jawline from chin out to the jaw angles with zero harsh scraping.'
+        },
+        {
+          title: 'Finish Upward → Ears',
+          kind: 'hold',
+          sec: 25,
+          demo: 'jawline-massage',
+          phases: ['Chin anchor', 'Chin → Angle', 'Angle → Ears'],
+          reps: 'Muscle relax',
+          cue: 'Continue the gentle upward sweep from jaw angles toward the ears for temporary depuffing and muscle relaxation.'
+        }
+      ]
+    },
+    'face-cheek-massage': {
+      mode: 'Animated 2D technique · Medial cheeks to ears',
+      steps: [
+        {
+          title: 'Mid-Cheek Touch',
+          kind: 'hold',
+          sec: 15,
+          demo: 'cheek-massage',
+          phases: ['Medial cheek', 'Cheeks → Ears', 'Light lift'],
+          reps: 'Clean slip',
+          cue: 'Spread a thin layer of moisturizer and rest flat fingertips gently beside the center cheeks.'
+        },
+        {
+          title: 'Cheeks → Ears Drainage Sweep',
+          kind: 'reps',
+          sets: 1,
+          repsTarget: 8,
+          sec: 35,
+          demo: 'cheek-massage',
+          phases: ['Medial cheek', 'Cheeks → Ears', 'Light lift'],
+          reps: '8 passes',
+          cue: 'Sweep smoothly outward and subtly upward from center cheeks toward the ears at feather-light pressure.'
+        },
+        {
+          title: 'Settle & Relax',
+          kind: 'hold',
+          sec: 15,
+          demo: 'cheek-massage',
+          phases: ['Medial cheek', 'Cheeks → Ears', 'Light lift'],
+          reps: 'Temp freshness',
+          cue: 'Pause at the ears with relaxed facial muscles—supports gentle temporary fluid drainage without tugging skin.'
+        }
+      ]
+    },
+    'face-forehead-massage': {
+      mode: 'Animated 2D technique · Upper-face tension relief',
+      steps: [
+        {
+          title: 'Center Forehead Reset',
+          kind: 'hold',
+          sec: 15,
+          demo: 'forehead-massage',
+          phases: ['Center brow', 'Outward sweep', 'Temple circles'],
+          reps: 'Soft brow',
+          cue: 'Place fingertips lightly at forehead center and let your eyebrows drop away from tension.'
+        },
+        {
+          title: 'Smooth Outward Forehead Sweeps',
+          kind: 'reps',
+          sets: 1,
+          repsTarget: 6,
+          sec: 30,
+          demo: 'forehead-massage',
+          phases: ['Center brow', 'Outward sweep', 'Temple circles'],
+          reps: '6 slow sweeps',
+          cue: 'Glide smoothly from center forehead outward toward the hairline and temples without pulling dry skin.'
+        },
+        {
+          title: 'Circular Temple Release',
+          kind: 'hold',
+          sec: 35,
+          demo: 'forehead-massage',
+          phases: ['Center brow', 'Outward sweep', 'Temple circles'],
+          reps: 'Slow circles',
+          cue: 'Make small, unhurried circular fingertip motions at both temples while breathing slowly through the nose.'
+        }
+      ]
+    },
+    'face-masseter-massage': {
+      mode: 'Animated 2D technique · Jaw tension release',
+      steps: [
+        {
+          title: 'Locate the Masseter Belly',
+          kind: 'hold',
+          sec: 20,
+          demo: 'masseter-massage',
+          phases: ['Masseter', 'Soft circles', 'Jaw unclenched'],
+          reps: 'Cheek-to-angle',
+          cue: 'Find the flat chewing muscle between cheekbone and jaw angle, then release all biting tension immediately.'
+        },
+        {
+          title: 'Soft Circular Fingertip Release',
+          kind: 'hold',
+          sec: 45,
+          demo: 'masseter-massage',
+          phases: ['Masseter', 'Soft circles', 'Jaw unclenched'],
+          reps: '30–45s gentle',
+          cue: 'Use two flat fingertips in slow, gentle circles over both masseters—stop if you feel joint clicking or sharp pain.'
+        },
+        {
+          title: 'Unclenched 2mm Teeth Check',
+          kind: 'hold',
+          sec: 20,
+          demo: 'masseter-massage',
+          phases: ['Masseter', 'Soft circles', 'Jaw unclenched'],
+          reps: '2mm rest gap',
+          cue: 'Keep lips gently closed and upper/lower teeth ~2 mm apart so the chewing muscles stay relaxed afterward.'
+        }
+      ]
+    },
     'skin-sunscreen': {
       mode: 'Animated coverage flow',
       steps: [
@@ -604,6 +872,9 @@ window.LM = window.LM || {};
       };
       if (d.resume && d.resume.id === id) d.resume = null;
       writeStore(d);
+      if (LM.Events && LM.Events.emit) {
+        LM.Events.emit('practiceComplete', { guideId: id, elapsedSec: Math.max(0, Math.round(elapsedSec || 0)) });
+      }
       return d.sessions[id];
     },
     reset() {
@@ -846,8 +1117,8 @@ window.LM = window.LM || {};
   };
 
   LM.demoSVG = function (demoId, paused) {
-    if (demoId === 'neck-curls' && LM.NeckCurlDemo) {
-      return LM.NeckCurlDemo.render(null, { phase: 'all', paused: !!paused, animKey: 0 });
+    if (LM.NeckCurlDemo && LM.NeckCurlDemo.hasCanvasDemo({ demo: demoId })) {
+      return LM.NeckCurlDemo.render({ demo: demoId }, { phase: 'all', paused: !!paused, animKey: 0 });
     }
     const d = DEMOS[demoId] || DEMOS['box-breath'];
     const I = LM.I18n;

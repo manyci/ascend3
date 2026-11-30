@@ -79,7 +79,11 @@ window.LM = window.LM || {};
 
     async build() {
       const photos = await LM.Photos.exportAll();
-      return { app: 'ascend', format: FORMAT, schema: LM.Store.VERSION, exportedAt: new Date().toISOString(), state: LM.Store.get(), photos: photos };
+      const out = { app: 'ascend', format: FORMAT, schema: LM.Store.VERSION, exportedAt: new Date().toISOString(), state: LM.Store.get(), photos: photos };
+      if (LM.PlanStore && LM.PlanStore.exportUserData) {
+        out.plans = LM.PlanStore.exportUserData();
+      }
+      return out;
     },
     filename() { return 'ascend-backup-' + LM.Game.dateKey() + '.json'; },
 
@@ -106,7 +110,8 @@ window.LM = window.LM || {};
         try { blob = dataUrlToBlob(p.data); } catch (e) { fail('err.photo', { n: n }); }
         items.push({ rec: { id: p.id, ts: p.ts, label: String(p.label || 'PROGRESS').slice(0, 20), note: String(p.note || '').slice(0, 200), thumb: p.thumb }, blob: blob });
       });
-      return { state: state, photos: items, summary: { xp: Math.round(state.xp), photos: items.length, app: data.app } };
+      const plans = isObj(data.plans) ? clone(data.plans) : null;
+      return { state: state, photos: items, plans: plans, summary: { xp: Math.round(state.xp), photos: items.length, app: data.app } };
     },
 
     /* Apply a parsed backup. Rolls everything back on failure. */
@@ -118,6 +123,9 @@ window.LM = window.LM || {};
       try {
         await LM.Photos.replaceAll(parsed.photos);
         S.replaceAll(parsed.state, { strict: true });
+        if (parsed.plans && LM.PlanStore && LM.PlanStore.importUserData) {
+          LM.PlanStore.importUserData(parsed.plans);
+        }
       } catch (e) {
         let restored = true;
         // state: Store.replaceAll(strict) already put the previous state back and left the stored copy untouched;
