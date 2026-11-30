@@ -48,6 +48,20 @@ const env = { ...process.env, CI: 'true', NODE_ENV: 'test' };
   'KV_REST_API_TOKEN',
 ].forEach((key) => { delete env[key]; });
 
+// Integration suites intentionally exercise many API scenarios with a small
+// set of synthetic client IDs. Keep those tests below quota ceilings; the
+// dedicated AI-budget suite sets and verifies the real production limits.
+Object.assign(env, {
+  AI_USER_DAILY_CREDITS: '100000',
+  AI_USER_MINUTE_CREDITS: '100000',
+  AI_IP_DAILY_CREDITS: '100000',
+  AI_IP_MINUTE_CREDITS: '100000',
+  AI_GLOBAL_DAILY_CREDITS: '1000000',
+  AI_DAILY_PLAN_GENERATIONS: '1000',
+  AI_DAILY_PLAN_REVISIONS: '1000',
+  AI_DAILY_PHOTO_REQUESTS: '1000',
+});
+
 let failed = 0;
 const startedAt = Date.now();
 
