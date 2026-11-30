@@ -607,7 +607,7 @@ internal fun PracticeScreen(
     if (completed) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = saveAndExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
+                IconButton(onClick = { saveAndExit() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
                 Text("Практика завершена", color = Paper, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
             Panel {
@@ -625,7 +625,7 @@ internal fun PracticeScreen(
     }
 
     if (current == null) {
-        EmptyScreen("Практика не найдена", saveAndExit)
+        EmptyScreen("Практика не найдена") { saveAndExit() }
         return
     }
     val isReps = current.kind == "reps"
