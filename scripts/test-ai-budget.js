@@ -184,7 +184,7 @@ async function run() {
     assert.strictEqual(unavailable.ok, false);
     assert.strictEqual(unavailable.error.code, 'AI_QUOTA_STORE_UNAVAILABLE', 'production must fail closed without shared Redis');
 
-    process.stdout.write('AI credit budget tests passed.\\n');
+    process.stdout.write('AI credit budget tests passed.\n')
   } finally {
     restoreEnv(original);
     _resetMemoryForTests();
