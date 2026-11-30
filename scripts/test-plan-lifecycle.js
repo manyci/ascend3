@@ -152,6 +152,25 @@ async function run() {
   assert.strictEqual(resumed.startDate, '2026-02-06');
   assert.strictEqual(resumed.currentDay, 10);
 
+  // Legacy paused plans without pause metadata resume on their former clamped Day 30.
+  today = '2026-03-10';
+  const legacyPaused = makePlan('legacy-paused-plan', '2025-12-01');
+  legacyPaused.status = 'paused';
+  delete legacyPaused.pausedAt;
+  store.importUserData({
+    activePlanId: null,
+    plans: { [legacyPaused.id]: legacyPaused },
+    proposals: {},
+  }, 'legacy_paused_user');
+  assert.strictEqual(store.resumePlan('legacy-paused-plan', 'legacy_paused_user'), true);
+  const legacyResumed = store.getActivePlan('legacy_paused_user');
+  assert.strictEqual(legacyResumed.status, 'active');
+  assert.strictEqual(legacyResumed.startDate, '2026-02-09');
+  assert.strictEqual(legacyResumed.currentDay, 30);
+  today = '2026-03-11';
+  assert.strictEqual(store.getActivePlan('legacy_paused_user'), null);
+  assert.strictEqual(store.getLatestPlan('legacy_paused_user').status, 'completed');
+
   process.stdout.write('30-day plan lifecycle tests passed.\n');
 }
 
