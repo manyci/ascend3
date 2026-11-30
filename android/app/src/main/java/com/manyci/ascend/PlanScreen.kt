@@ -49,17 +49,18 @@ internal fun PlanScreen(
     val proposal = remember(proposalJson) { try { JSONObject(proposalJson).takeIf { it.length() > 0 } } catch (_: Exception) { null } }
     val proposedPlan = proposal?.optJSONObject("plan")
     val proposalMode = proposal?.optString("mode", "new") ?: "new"
-    val planMentorIds = remember(plan?.optString("id")) {
+    val planMentorIds = remember(plan?.optJSONArray("participatingMentorIds")?.toString()) {
         val array = plan?.optJSONArray("participatingMentorIds") ?: JSONArray()
         (0 until array.length()).map { array.optString(it) }.filter { it in setOf("barrett", "chico", "sean") }.toSet()
     }
+    val planMentorSignature = planMentorIds.sorted().joinToString("|")
     var experience by rememberSaveable { mutableStateOf("") }
     var dailyMinutes by rememberSaveable { mutableIntStateOf(0) }
     var priorities by rememberSaveable { mutableStateOf("") }
     var personalPreferences by rememberSaveable { mutableStateOf("") }
     var routine by rememberSaveable { mutableStateOf("") }
     var limitations by rememberSaveable { mutableStateOf("") }
-    var mentors by rememberSaveable(plan?.optString("id")) {
+    var mentors by rememberSaveable(plan?.optString("id"), planMentorSignature) {
         mutableStateOf(planMentorIds.ifEmpty { setOf("barrett") })
     }
     var addMentors by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -81,7 +82,12 @@ internal fun PlanScreen(
     val duration = plan?.optInt("durationDays", 30) ?: 30
     val currentDay = plan?.optInt("currentDay", 1) ?: 1
     val tasksTotal = (0 until days.length()).sumOf { days.optJSONObject(it)?.optJSONArray("tasks")?.length() ?: 0 }
-    val tasksDone = snapshot.planDone.size.coerceAtMost(tasksTotal)
+    val tasksDone = (0 until days.length()).sumOf { dayIndex ->
+        val tasks = days.optJSONObject(dayIndex)?.optJSONArray("tasks") ?: JSONArray()
+        (0 until tasks.length()).count { taskIndex ->
+            tasks.optJSONObject(taskIndex)?.optString("completionStatus") == "completed"
+        }
+    }
     val pct = if (tasksTotal <= 0) 0 else (tasksDone * 100 / tasksTotal)
 
     if (replaceConfirm) {
@@ -160,7 +166,7 @@ internal fun PlanScreen(
                     PlanPreferences(priorities, { priorities = it }, personalPreferences, { personalPreferences = it }, routine, { routine = it }, limitations, { limitations = it })
                     Spacer(Modifier.height(10.dp))
                     Text("НАСТАВНИКИ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    MentorChecks(mentors) { mentors = it }
+                    MentorChecks(mentors, { mentors = it })
                     Spacer(Modifier.height(12.dp))
                     AccentButton("Создать 30-дневный план", { onGenerate(goal, mentors.toList(), preferences()) }, Modifier.fillMaxWidth(), goal.trim().length >= 3 && mentors.isNotEmpty())
                 }
@@ -252,7 +258,10 @@ internal fun PlanScreen(
                 val day = days.optJSONObject(index) ?: JSONObject()
                 val dayNum = day.optInt("dayNumber", index + 1)
                 val tasks = day.optJSONArray("tasks") ?: JSONArray()
-                val dayDone = (0 until tasks.length()).count { i -> tasks.optJSONObject(i)?.optString("id") in snapshot.planDone }
+                val dayDone = (0 until tasks.length()).count { i ->
+                    tasks.optJSONObject(i)?.optString("completionStatus") == "completed"
+                }
+                val canToggleDay = status == "active" && dayNum <= currentDay
                 val isOpen = expandedDay == dayNum
                 Panel(Modifier.clickable { expandedDay = if (isOpen) 0 else dayNum }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -271,9 +280,14 @@ internal fun PlanScreen(
                         for (i in 0 until tasks.length()) {
                             val task = tasks.optJSONObject(i) ?: continue
                             val id = task.optString("id")
-                            val done = id in snapshot.planDone
-                            Row(Modifier.fillMaxWidth().clickable { onToggleTask(id) }.padding(vertical = 9.dp), verticalAlignment = Alignment.Top) {
-                                Checkbox(checked = done, onCheckedChange = { onToggleTask(id) })
+                            val done = task.optString("completionStatus") == "completed"
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable(enabled = canToggleDay) { onToggleTask(id) }
+                                    .padding(vertical = 9.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Checkbox(checked = done, enabled = canToggleDay, onCheckedChange = { onToggleTask(id) })
                                 Column(Modifier.weight(1f)) {
                                     Text(task.optString("title"), color = if (done) Muted else Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     Text(task.optString("description"), color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
