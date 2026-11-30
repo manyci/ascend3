@@ -45,7 +45,7 @@ internal fun ProgressScreen(
     }.reversed()
     val maxXp = lastSeven.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenTitle("Твой прогресс", "Статистика, достижения и динамика привычек") }
+        item { ScreenTitle(localizedUiText("Твой прогресс"), "Статистика, достижения и динамика привычек") }
         item {
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -56,9 +56,9 @@ internal fun ProgressScreen(
                         Text(snapshot.xp.toString() + " XP", color = Orange, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("СЕРИЯ", color = Muted, fontSize = 9.sp)
+                        Text(localizedUiText("СЕРИЯ"), color = Muted, fontSize = 9.sp)
                         Text("🔥 " + snapshot.streak, color = Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                        Text("Рекорд: " + snapshot.bestStreak, color = Muted, fontSize = 10.sp)
+                        Text(localizedUiText("Рекорд: ") + snapshot.bestStreak, color = Muted, fontSize = 10.sp)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -70,19 +70,19 @@ internal fun ProgressScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                StatCard("ЗАДАНИЯ", snapshot.statsTasks.toString(), Modifier.weight(1f))
-                StatCard("ГАЙДЫ", snapshot.statsGuides.toString(), Modifier.weight(1f))
+                StatCard(localizedUiText("ЗАДАНИЯ"), snapshot.statsTasks.toString(), Modifier.weight(1f))
+                StatCard(localizedUiText("ГАЙДЫ"), snapshot.statsGuides.toString(), Modifier.weight(1f))
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                StatCard("ИДЕАЛЬНЫЕ ДНИ", snapshot.statsPerfect.toString(), Modifier.weight(1f))
-                StatCard("ФОТОЧЕК-ИНЫ", snapshot.statsPhotos.toString(), Modifier.weight(1f))
+                StatCard(localizedUiText("ИДЕАЛЬНЫЕ ДНИ"), snapshot.statsPerfect.toString(), Modifier.weight(1f))
+                StatCard(localizedUiText("ФОТОЧЕК-ИНЫ"), snapshot.statsPhotos.toString(), Modifier.weight(1f))
             }
         }
         item {
             Panel {
-                SectionLabel("XP ЗА ПОСЛЕДНИЕ 7 ДНЕЙ")
+                SectionLabel(localizedUiText("XP ЗА ПОСЛЕДНИЕ 7 ДНЕЙ"))
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                     lastSeven.forEach { (date, xp) ->
@@ -104,9 +104,9 @@ internal fun ProgressScreen(
         }
         item {
             Panel {
-                SectionLabel("ИСТОРИЯ АКТИВНОСТИ")
+                SectionLabel(localizedUiText("ИСТОРИЯ АКТИВНОСТИ"))
                 if (snapshot.history.isEmpty()) {
-                    Text("Выполняй задания и изучай гайды — история появится здесь.", color = Muted, fontSize = 12.sp)
+                    Text(localizedUiText("Выполняй задания и изучай гайды — история появится здесь."), color = Muted, fontSize = 12.sp)
                 } else {
                     snapshot.history.take(12).forEach { item ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -122,10 +122,10 @@ internal fun ProgressScreen(
             }
         }
         item {
-            OutlineAction("Достижения · " + snapshot.achievements.size + " / " + R10_ACHIEVEMENTS.size, onOpenAchievements, Modifier.fillMaxWidth())
-            OutlineAction("Открыть 30-дневный план", onOpenPlan, Modifier.fillMaxWidth())
+            OutlineAction(localizedUiText("Достижения · ") + snapshot.achievements.size + " / " + R10_ACHIEVEMENTS.size, onOpenAchievements, Modifier.fillMaxWidth())
+            OutlineAction(localizedUiText("Открыть 30-дневный план"), onOpenPlan, Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
-            OutlineAction("Фото прогресса · " + snapshot.photos.size, onOpenPhotos, Modifier.fillMaxWidth())
+            OutlineAction(localizedUiText("Фото прогресса · ") + snapshot.photos.size, onOpenPhotos, Modifier.fillMaxWidth())
         }
     }
 }
@@ -165,7 +165,7 @@ internal fun ProfileScreen(
     var editMode by rememberSaveable { mutableStateOf(false) }
     val level = progressionDisplay(snapshot.xp, snapshot.progressionMode)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenTitle("Профиль", "Твои данные ASCEND", trailing = { IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, "Настройки", tint = Orange) } }) }
+        item { ScreenTitle(localizedUiText("Профиль"), "Твои данные ASCEND", trailing = { IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, "Настройки", tint = Orange) } }) }
         item {
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -185,35 +185,35 @@ internal fun ProfileScreen(
                 }
                 if (editMode) {
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(value = editing, onValueChange = { editing = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Имя") }, singleLine = true)
+                    OutlinedTextField(value = editing, onValueChange = { editing = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text(localizedUiText("Имя")) }, singleLine = true)
                     Spacer(Modifier.height(8.dp))
-                    AccentButton("Сохранить имя", { onSaveNickname(editing); editMode = false }, Modifier.fillMaxWidth(), editing.trim().length >= 2)
+                    AccentButton(localizedUiText("Сохранить имя"), { onSaveNickname(editing); editMode = false }, Modifier.fillMaxWidth(), editing.trim().length >= 2)
                 }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                StatCard("ОПЫТ", snapshot.xp.toString() + " XP", Modifier.weight(1f))
-                StatCard("СЕРИЯ", snapshot.streak.toString() + " дней", Modifier.weight(1f))
+                StatCard(localizedUiText("ОПЫТ"), snapshot.xp.toString() + " XP", Modifier.weight(1f))
+                StatCard(localizedUiText("СЕРИЯ"), snapshot.streak.toString() + " дней", Modifier.weight(1f))
             }
         }
         item {
             Panel {
-                SectionLabel("ДОСТИЖЕНИЯ")
-                SettingRow("Разблокировано: " + snapshot.achievements.size + " / " + R10_ACHIEVEMENTS.size, onOpenAchievements)
+                SectionLabel(localizedUiText("ДОСТИЖЕНИЯ"))
+                SettingRow(localizedUiText("Разблокировано: ") + snapshot.achievements.size + " / " + R10_ACHIEVEMENTS.size, onOpenAchievements)
             }
         }
         item {
             Panel {
-                SectionLabel("НАСТРОЙКИ И ДАННЫЕ")
-                SettingRow("Настройки интерфейса и приватности", onOpenSettings)
+                SectionLabel(localizedUiText("НАСТРОЙКИ И ДАННЫЕ"))
+                SettingRow(localizedUiText("Настройки интерфейса и приватности"), onOpenSettings)
             }
         }
         item {
             Panel {
-                SectionLabel("О ASCEND")
+                SectionLabel(localizedUiText("О ASCEND"))
                 Text("ASCEND Native · R10", color = Paper, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("Нативная версия программы саморазвития: тренировки, уход, стиль, привычки и AI-наставники.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text(localizedUiText("Нативная версия программы саморазвития: тренировки, уход, стиль, привычки и AI-наставники."), color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
         }
     }
@@ -223,7 +223,7 @@ internal fun ProfileScreen(
 private fun SettingRow(title: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = Paper, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Text("Открыть  ›", color = Orange, fontSize = 11.sp)
+        Text(localizedUiText("Открыть  ›"), color = Orange, fontSize = 11.sp)
     }
 }
 
@@ -272,31 +272,31 @@ internal fun SettingsScreen(
     if (confirmErase) {
         AlertDialog(
             onDismissRequest = { confirmErase = false },
-            title = { Text("Удалить локальные данные?") },
-            text = { Text("Будут удалены прогресс, история чатов и сохранённый план на этом устройстве. Это действие нельзя отменить.") },
+            title = { Text(localizedUiText("Удалить локальные данные?")) },
+            text = { Text(localizedUiText("Будут удалены прогресс, история чатов и сохранённый план на этом устройстве. Это действие нельзя отменить.")) },
             confirmButton = {
-                TextButton(onClick = { confirmErase = false; onErase() }) { Text("Удалить", color = Color(0xFFF87171)) }
+                TextButton(onClick = { confirmErase = false; onErase() }) { Text(localizedUiText("Удалить"), color = Color(0xFFF87171)) }
             },
-            dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { confirmErase = false }) { Text(localizedUiText("Отмена")) } }
         )
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
-                ScreenTitle("Настройки", "Внешний вид, язык и конфиденциальность")
+                ScreenTitle(localizedUiText("Настройки"), "Внешний вид, язык и конфиденциальность")
             }
         }
         item {
             Panel {
-                SectionLabel("ВНЕШНИЙ ВИД")
-                Text("ТЕМА", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                SectionLabel(localizedUiText("ВНЕШНИЙ ВИД"))
+                Text(localizedUiText("ТЕМА"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = snapshot.theme == "dark", onClick = { onSetTheme("dark") }, label = { Text("Тёмная") })
-                    FilterChip(selected = snapshot.theme == "light", onClick = { onSetTheme("light") }, label = { Text("Светлая") })
+                    FilterChip(selected = snapshot.theme == "dark", onClick = { onSetTheme("dark") }, label = { Text(localizedUiText("Тёмная")) })
+                    FilterChip(selected = snapshot.theme == "light", onClick = { onSetTheme("light") }, label = { Text(localizedUiText("Светлая")) })
                 }
-                ToggleSetting("Текстура плёнки", "Лёгкий зернистый фон", snapshot.grain) { onToggle("grain", it) }
-                ToggleSetting("Уменьшить анимацию", "Сократить движение интерфейса", snapshot.reduceMotion) { onToggle("reduceMotion", it) }
+                ToggleSetting(localizedUiText("Текстура плёнки"), "Лёгкий зернистый фон", snapshot.grain) { onToggle("grain", it) }
+                ToggleSetting(localizedUiText("Уменьшить анимацию"), "Сократить движение интерфейса", snapshot.reduceMotion) { onToggle("reduceMotion", it) }
             }
         }
         item {
@@ -305,24 +305,24 @@ internal fun SettingsScreen(
             val hour = parts.getOrNull(0)?.toIntOrNull() ?: 20
             val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
             Panel {
-                SectionLabel("УВЕДОМЛЕНИЯ")
-                ToggleSetting("Ежедневное напоминание", "Напомнить о незакрытых заданиях, даже когда ASCEND закрыт", snapshot.notificationsEnabled, onSetNotifications)
+                SectionLabel(localizedUiText("УВЕДОМЛЕНИЯ"))
+                ToggleSetting(localizedUiText("Ежедневное напоминание"), "Напомнить о незакрытых заданиях, даже когда ASCEND закрыт", snapshot.notificationsEnabled, onSetNotifications)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Время напоминания", color = Paper, fontSize = 12.sp)
-                        Text("Каждый день · местное время", color = Muted, fontSize = 10.sp)
+                        Text(localizedUiText("Время напоминания"), color = Paper, fontSize = 12.sp)
+                        Text(localizedUiText("Каждый день · местное время"), color = Muted, fontSize = 10.sp)
                     }
                     TextButton(onClick = {
                         android.app.TimePickerDialog(context, { _, h, m -> onSetNotificationTime(String.format(java.util.Locale.US, "%02d:%02d", h, m)) }, hour, minute, true).show()
                     }) { Text(snapshot.notificationTime, color = Orange, fontWeight = FontWeight.Bold) }
                 }
-                OutlineAction("Отправить тестовое уведомление", onTestNotification, Modifier.fillMaxWidth())
-                Text("Напоминание появляется, только если на сегодня остались незакрытые задания. На Android 13 и новее нужно разрешить уведомления.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                OutlineAction(localizedUiText("Отправить тестовое уведомление"), onTestNotification, Modifier.fillMaxWidth())
+                Text(localizedUiText("Напоминание появляется, только если на сегодня остались незакрытые задания. На Android 13 и новее нужно разрешить уведомления."), color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
         item {
             Panel {
-                SectionLabel("РЕЖИМ ПРОГРЕССА")
+                SectionLabel(localizedUiText("РЕЖИМ ПРОГРЕССА"))
                 Text(
                     "Режим меняет только отображение уровня и контекст наставников. Накопленный XP и реальные уровни остаются прежними.",
                     color = Muted, fontSize = 11.sp, lineHeight = 16.sp
@@ -349,17 +349,17 @@ internal fun SettingsScreen(
         }
         item {
             Panel {
-                SectionLabel("ЯЗЫК")
+                SectionLabel(localizedUiText("ЯЗЫК"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = snapshot.language == "ru", onClick = { onSetLanguage("ru") }, label = { Text("Русский") })
+                    FilterChip(selected = snapshot.language == "ru", onClick = { onSetLanguage("ru") }, label = { Text(localizedUiText("Русский")) })
                     FilterChip(selected = snapshot.language == "en", onClick = { onSetLanguage("en") }, label = { Text("English") })
                 }
             }
         }
         item {
             Panel {
-                SectionLabel("НАСТРОЙКИ НАСТАВНИКОВ")
-                Text("Настрой характер и подачу каждого AI-наставника. Значения отправляются вместе с сообщениями.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                SectionLabel(localizedUiText("НАСТРОЙКИ НАСТАВНИКОВ"))
+                Text(localizedUiText("Настрой характер и подачу каждого AI-наставника. Значения отправляются вместе с сообщениями."), color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
                 val mentorControls = listOf(
                     Triple("barrett", "Barrett", listOf("directness" to "Прямота", "humor" to "Юмор", "detail" to "Детальность", "strictness" to "Строгость")),
                     Triple("chico", "Chico", listOf("sociability" to "Общительность", "humor" to "Юмор", "creativity" to "Креативность", "detail" to "Детальность")),
@@ -379,32 +379,32 @@ internal fun SettingsScreen(
         }
         item {
             Panel {
-                SectionLabel("КОНФИДЕНЦИАЛЬНОСТЬ")
-                ToggleSetting("Размывать фото в интерфейсе", "Скрывать фотографии в экране прогресса", snapshot.blurPhotos) { onToggle("blurPhotos", it) }
-                ToggleSetting("Общая память наставников", "Разрешить использовать сводку предыдущих разговоров", snapshot.sharedMemory) { onToggle("sharedMemory", it) }
-                ToggleSetting("Резервный AI-провайдер", "Разрешить Cloudflare fallback для текстовых запросов", snapshot.cloudflareFallback) { onToggle("cloudflareFallback", it) }
-                Text("Текстовые запросы и изображения передаются серверу ASCEND и AI-провайдерам для получения ответа. Локальные данные плана и прогресса хранятся на устройстве.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                SectionLabel(localizedUiText("КОНФИДЕНЦИАЛЬНОСТЬ"))
+                ToggleSetting(localizedUiText("Размывать фото в интерфейсе"), "Скрывать фотографии в экране прогресса", snapshot.blurPhotos) { onToggle("blurPhotos", it) }
+                ToggleSetting(localizedUiText("Общая память наставников"), "Разрешить использовать сводку предыдущих разговоров", snapshot.sharedMemory) { onToggle("sharedMemory", it) }
+                ToggleSetting(localizedUiText("Резервный AI-провайдер"), "Разрешить Cloudflare fallback для текстовых запросов", snapshot.cloudflareFallback) { onToggle("cloudflareFallback", it) }
+                Text(localizedUiText("Текстовые запросы и изображения передаются серверу ASCEND и AI-провайдерам для получения ответа. Локальные данные плана и прогресса хранятся на устройстве."), color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
         item {
             Panel {
-                SectionLabel("РЕЗЕРВНАЯ КОПИЯ")
-                Text("Экспортируй локальные данные, чтобы сохранить прогресс и историю.", color = Muted, fontSize = 11.sp)
+                SectionLabel(localizedUiText("РЕЗЕРВНАЯ КОПИЯ"))
+                Text(localizedUiText("Экспортируй локальные данные, чтобы сохранить прогресс и историю."), color = Muted, fontSize = 11.sp)
                 Spacer(Modifier.height(8.dp))
-                AccentButton("Экспортировать резервную копию", onExport, Modifier.fillMaxWidth())
+                AccentButton(localizedUiText("Экспортировать резервную копию"), onExport, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(7.dp))
-                OutlineAction("Импортировать резервную копию", onImport, Modifier.fillMaxWidth())
+                OutlineAction(localizedUiText("Импортировать резервную копию"), onImport, Modifier.fillMaxWidth())
             }
         }
         item {
             Panel {
-                SectionLabel("ОПАСНАЯ ЗОНА")
-                Text("Полное удаление данных приложения с этого устройства.", color = Muted, fontSize = 11.sp)
+                SectionLabel(localizedUiText("ОПАСНАЯ ЗОНА"))
+                Text(localizedUiText("Полное удаление данных приложения с этого устройства."), color = Muted, fontSize = 11.sp)
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = { confirmErase = true }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Color(0xFFB91C1C))) {
                     Icon(Icons.Filled.DeleteForever, null, tint = Color(0xFFF87171))
                     Spacer(Modifier.width(7.dp))
-                    Text("Удалить все данные", color = Color(0xFFF87171))
+                    Text(localizedUiText("Удалить все данные"), color = Color(0xFFF87171))
                 }
             }
         }

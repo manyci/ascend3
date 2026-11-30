@@ -26,8 +26,8 @@ internal fun AchievementsScreen(snapshot: AppSnapshot, onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
                 Column(Modifier.weight(1f)) {
-                    Text("Достижения", color = Paper, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("Награды ASCEND R10", color = Muted, fontSize = 11.sp)
+                    Text(localizedUiText("Достижения"), color = Paper, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("Награды ASCEND R10"), color = Muted, fontSize = 11.sp)
                 }
             }
         }
@@ -35,7 +35,7 @@ internal fun AchievementsScreen(snapshot: AppSnapshot, onBack: () -> Unit) {
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        SectionLabel("РАЗБЛОКИРОВАНО")
+                        SectionLabel(localizedUiText("РАЗБЛОКИРОВАНО"))
                         Text("$unlockedCount / ${R10_ACHIEVEMENTS.size}", color = Paper, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     }
                     Text("🏆", fontSize = 38.sp)
@@ -71,7 +71,7 @@ internal fun AchievementsScreen(snapshot: AppSnapshot, onBack: () -> Unit) {
                         Spacer(Modifier.width(9.dp))
                         Text("${current.coerceAtMost(achievement.goal)} / ${achievement.goal}", color = Muted, fontSize = 10.sp)
                     }
-                } else Text("РАЗБЛОКИРОВАНО", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                } else Text(localizedUiText("РАЗБЛОКИРОВАНО"), color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

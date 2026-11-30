@@ -170,7 +170,7 @@ internal fun EmptyScreen(message: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message, color = Paper, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(14.dp))
-        OutlineAction("Назад", onBack)
+        OutlineAction(localizedUiText("Назад"), onBack)
     }
 }
 
@@ -298,7 +298,7 @@ internal fun HomeScreen(
                     Spacer(Modifier.height(50.dp))
                     Text(greeting + ",", color = Paper.copy(alpha = 0.9f), fontSize = 14.sp)
                     Text(snapshot.nickname + ".", color = Paper, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("СТАНЬ ЛУЧШЕЙ ВЕРСИЕЙ СЕБЯ.", color = Paper.copy(alpha = 0.68f), fontSize = 9.sp, letterSpacing = 1.1.sp)
+                    Text(localizedUiText("СТАНЬ ЛУЧШЕЙ ВЕРСИЕЙ СЕБЯ."), color = Paper.copy(alpha = 0.68f), fontSize = 9.sp, letterSpacing = 1.1.sp)
                 }
             }
         }
@@ -312,9 +312,9 @@ internal fun HomeScreen(
                         Text(level.into.toString() + " / " + level.need + " XP до " + level.nextLabel, color = Muted, fontSize = 11.sp)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("СЕРИЯ", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+                        Text(localizedUiText("СЕРИЯ"), color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
                         Text("🔥 " + snapshot.streak, color = Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                        Text("Лучшая: " + snapshot.bestStreak, color = Muted, fontSize = 10.sp)
+                        Text(localizedUiText("Лучшая: ") + snapshot.bestStreak, color = Muted, fontSize = 10.sp)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -326,8 +326,8 @@ internal fun HomeScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    SectionLabel("На сегодня")
-                    Text("Твой ежедневный фокус", color = Paper, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    SectionLabel(localizedUiText("На сегодня"))
+                    Text(localizedUiText("Твой ежедневный фокус"), color = Paper, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Text(snapshot.completedToday.toString() + " / " + snapshot.totalToday, color = Orange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
@@ -336,9 +336,9 @@ internal fun HomeScreen(
             item {
                 Panel(Modifier.clickable { onOpenPlan() }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        SectionLabel("30-дневная программа")
+                        SectionLabel(localizedUiText("30-дневная программа"))
                         Spacer(Modifier.weight(1f))
-                        Text("Открыть", color = Orange, fontSize = 11.sp)
+                        Text(localizedUiText("Открыть"), color = Orange, fontSize = 11.sp)
                     }
                     Spacer(Modifier.height(7.dp))
                     Text(plan.optString("title", "Твой персональный план"), color = Paper, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -365,14 +365,14 @@ internal fun HomeScreen(
                 }
             }
         }
-        item { OutlineAction("Все гайды и практики", onOpenTasks, Modifier.fillMaxWidth()) }
+        item { OutlineAction(localizedUiText("Все гайды и практики"), onOpenTasks, Modifier.fillMaxWidth()) }
         item {
             Panel {
                 SectionLabel("ASCEND METHOD")
-                Text("Тренируйся. Ухаживай. Стиль. Расти.", color = Paper, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text("Маленькие действия каждый день складываются в устойчивый прогресс.", color = Muted, fontSize = 12.sp)
+                Text(localizedUiText("Тренируйся. Ухаживай. Стиль. Расти."), color = Paper, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedUiText("Маленькие действия каждый день складываются в устойчивый прогресс."), color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(10.dp))
-                AccentButton("Открыть персональный план", onOpenPlan, Modifier.fillMaxWidth())
+                AccentButton(localizedUiText("Открыть персональный план"), onOpenPlan, Modifier.fillMaxWidth())
             }
         }
     }
@@ -396,26 +396,26 @@ internal fun GuidesScreen(
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         item {
-            ScreenTitle("Гайды", "Проверенные рекомендации и пошаговые практики")
+            ScreenTitle(localizedUiText("Гайды"), "Проверенные рекомендации и пошаговые практики")
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                 singleLine = true, leadingIcon = { Icon(Icons.Filled.Search, null) },
-                placeholder = { Text("Поиск по гайдам") }, shape = RoundedCornerShape(14.dp)
+                placeholder = { Text(localizedUiText("Поиск по гайдам")) }, shape = RoundedCornerShape(14.dp)
             )
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                FilterChip(selected = category == "all", onClick = { category = "all" }, label = { Text("Все") })
+                FilterChip(selected = category == "all", onClick = { category = "all" }, label = { Text(localizedUiText("Все")) })
                 catalog.categories.forEach { c ->
                     FilterChip(selected = category == c.id, onClick = { category = c.id }, label = { Text(c.label) })
                 }
-                FilterChip(selected = favoriteOnly, onClick = { favoriteOnly = !favoriteOnly }, label = { Text("Избранное") })
+                FilterChip(selected = favoriteOnly, onClick = { favoriteOnly = !favoriteOnly }, label = { Text(localizedUiText("Избранное")) })
             }
         }
         item { Text(filtered.size.toString() + " гайдов", color = Muted, fontSize = 11.sp) }
         if (filtered.isEmpty()) item {
-            Panel { Text("Ничего не найдено", color = Paper, fontWeight = FontWeight.SemiBold); Text("Измени поиск или фильтр.", color = Muted, fontSize = 12.sp) }
+            Panel { Text(localizedUiText("Ничего не найдено"), color = Paper, fontWeight = FontWeight.SemiBold); Text(localizedUiText("Измени поиск или фильтр."), color = Muted, fontSize = 12.sp) }
         }
         items(filtered, key = { it.id }) { guide ->
             Surface(Modifier.fillMaxWidth().clickable { onOpenGuide(guide.id) }, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, Line)) {
@@ -452,7 +452,7 @@ internal fun GuideDetailScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
                 Column(Modifier.weight(1f)) {
-                    Text("ГАЙД", color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("ГАЙД"), color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Text(guide.category.uppercase(Locale.getDefault()), color = Muted, fontSize = 10.sp)
                 }
                 IconButton(onClick = onFavorite) { Icon(if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, null, tint = if (isFavorite) Orange else Muted) }
@@ -463,15 +463,15 @@ internal fun GuideDetailScreen(
             Text(guide.description, color = Muted, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(guide.evidence, color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Text("ЭФФЕКТИВНОСТЬ " + guide.effectiveness + "/5", color = Muted, fontSize = 10.sp)
-                if (isStudied) Text("ИЗУЧЕНО", color = Green, fontSize = 10.sp)
+                Text(localizedUiText("ЭФФЕКТИВНОСТЬ ") + guide.effectiveness + "/5", color = Muted, fontSize = 10.sp)
+                if (isStudied) Text(localizedUiText("ИЗУЧЕНО"), color = Green, fontSize = 10.sp)
             }
         }
-        item { GuideInfoCard("Что улучшает", guide.improves) }
-        item { GuideInfoCard("Как это работает", guide.mechanism) }
+        item { GuideInfoCard(localizedUiText("Что улучшает"), guide.improves) }
+        item { GuideInfoCard(localizedUiText("Как это работает"), guide.mechanism) }
         item {
             Panel {
-                SectionLabel("ПОШАГОВО")
+                SectionLabel(localizedUiText("ПОШАГОВО"))
                 guide.steps.forEachIndexed { index, step ->
                     Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
                         Text((index + 1).toString(), color = Orange, fontWeight = FontWeight.Bold)
@@ -481,11 +481,11 @@ internal fun GuideDetailScreen(
                 }
             }
         }
-        item { GuideInfoCard("Частота", guide.frequency) }
-        item { GuideInfoCard("Когда ждать результат", guide.timeline) }
-        item { GuideInfoCard("Риски и ограничения", guide.risks, true) }
+        item { GuideInfoCard(localizedUiText("Частота"), guide.frequency) }
+        item { GuideInfoCard(localizedUiText("Когда ждать результат"), guide.timeline) }
+        item { GuideInfoCard(localizedUiText("Риски и ограничения"), guide.risks, true) }
         item {
-            AccentButton("Начать пошаговую практику", onPractice, Modifier.fillMaxWidth())
+            AccentButton(localizedUiText("Начать пошаговую практику"), onPractice, Modifier.fillMaxWidth())
             Spacer(Modifier.height(6.dp))
             OutlineAction(if (isStudied) "Изучено" else "Отметить как изученное", onStudy, Modifier.fillMaxWidth())
         }
@@ -738,14 +738,14 @@ internal fun PracticeScreen(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { saveAndExit() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
-                Text("Практика завершена", color = Paper, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(localizedUiText("Практика завершена"), color = Paper, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
             Panel {
                 Text(guide.title, color = Orange, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(String.format(Locale.US, "%02d:%02d", elapsed / 60, elapsed % 60), color = Paper, fontSize = 42.sp, fontWeight = FontWeight.Bold)
-                Text("Выполнено шагов: ${steps.size} / ${steps.size}", color = Muted, fontSize = 12.sp)
-                Text("Всего завершённых сессий: ${stats.count}", color = Muted, fontSize = 12.sp)
-                AccentButton("Сохранить результат", {
+                Text(localizedUiText("Выполнено шагов: ${steps.size} / ${steps.size}"), color = Muted, fontSize = 12.sp)
+                Text(localizedUiText("Всего завершённых сессий: ${stats.count}"), color = Muted, fontSize = 12.sp)
+                AccentButton(localizedUiText("Сохранить результат"), {
                     onClearResume()
                     onFinish(elapsed)
                 }, Modifier.fillMaxWidth())
@@ -755,7 +755,7 @@ internal fun PracticeScreen(
     }
 
     if (current == null) {
-        EmptyScreen("Практика не найдена") { saveAndExit() }
+        EmptyScreen(localizedUiText("Практика не найдена")) { saveAndExit() }
         return
     }
     val isReps = current.kind == "reps"
@@ -776,15 +776,15 @@ internal fun PracticeScreen(
         }
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel("ПРОГРЕСС ПРАКТИКИ")
+                SectionLabel(localizedUiText("ПРОГРЕСС ПРАКТИКИ"))
                 Spacer(Modifier.weight(1f))
-                Text("${stats.count} сессий", color = Muted, fontSize = 10.sp)
+                Text(localizedUiText("${stats.count} сессий"), color = Muted, fontSize = 10.sp)
             }
             Spacer(Modifier.height(7.dp))
             Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Line)) {
                 Box(Modifier.fillMaxWidth((stepIndex + 1).toFloat() / steps.size.toFloat()).height(7.dp).clip(CircleShape).background(Orange))
             }
-            Text("Общее время ${(routine?.totalSeconds ?: steps.sumOf { it.sec }) / 60} мин · Выполнено раньше: ${stats.count}", color = Muted, fontSize = 10.sp)
+            Text(localizedUiText("Общее время ${(routine?.totalSeconds ?: steps.sumOf { it.sec }) / 60} мин · Выполнено раньше: ${stats.count}"), color = Muted, fontSize = 10.sp)
         }
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -799,13 +799,13 @@ internal fun PracticeScreen(
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SurfaceTwo).padding(horizontal = 10.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     PracticeMotionDemo(current, view, phase)
-                    Text("ДВИЖЕНИЕ · ${current.rigId ?: current.demo}", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("ДВИЖЕНИЕ · ${current.rigId ?: current.demo}"), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (current.phases.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = phase < 0, onClick = { phase = -1 }, label = { Text("Весь цикл", fontSize = 10.sp) })
+                    FilterChip(selected = phase < 0, onClick = { phase = -1 }, label = { Text(localizedUiText("Весь цикл"), fontSize = 10.sp) })
                     current.phases.forEachIndexed { index, label ->
                         FilterChip(selected = phase == index, onClick = { phase = index }, label = { Text(label, fontSize = 10.sp) })
                     }
@@ -814,45 +814,45 @@ internal fun PracticeScreen(
             }
         }
         Panel {
-            SectionLabel("ШАГ ${stepIndex + 1}")
+            SectionLabel(localizedUiText("ШАГ ${stepIndex + 1}"))
             Text(current.title, color = Paper, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             if (current.reps.isNotBlank()) Text(current.reps, color = Orange, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(current.cue, color = Paper, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(8.dp))
-            Text("Выполняй мягко и без боли. Остановись при дискомфорте.", color = Muted, fontSize = 11.sp)
+            Text(localizedUiText("Выполняй мягко и без боли. Остановись при дискомфорте."), color = Muted, fontSize = 11.sp)
         }
         Panel {
             if (isReps) {
-                SectionLabel("ПОВТОРЫ И ПОДХОДЫ")
-                Text("Подход ${repSet.coerceAtMost(sets)} / $sets", color = Muted, fontSize = 11.sp)
+                SectionLabel(localizedUiText("ПОВТОРЫ И ПОДХОДЫ"))
+                Text(localizedUiText("Подход ${repSet.coerceAtMost(sets)} / $sets"), color = Muted, fontSize = 11.sp)
                 Text("$repCount / $repsTarget", color = Paper, fontSize = 42.sp, fontWeight = FontWeight.Bold)
                 Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Line)) {
                     Box(Modifier.fillMaxWidth((repCount.toFloat() / repsTarget).coerceIn(0f,1f)).height(7.dp).clip(CircleShape).background(Orange))
                 }
                 Spacer(Modifier.height(9.dp))
                 when {
-                    allSetsComplete -> AccentButton("Шаг выполнен", ::nextStep, Modifier.fillMaxWidth())
-                    repsComplete -> AccentButton("Следующий подход", { repSet += 1; repCount = 0 }, Modifier.fillMaxWidth())
-                    else -> AccentButton("Добавить повтор", { repCount = (repCount + 1).coerceAtMost(repsTarget) }, Modifier.fillMaxWidth())
+                    allSetsComplete -> AccentButton(localizedUiText("Шаг выполнен"), ::nextStep, Modifier.fillMaxWidth())
+                    repsComplete -> AccentButton(localizedUiText("Следующий подход"), { repSet += 1; repCount = 0 }, Modifier.fillMaxWidth())
+                    else -> AccentButton(localizedUiText("Добавить повтор"), { repCount = (repCount + 1).coerceAtMost(repsTarget) }, Modifier.fillMaxWidth())
                 }
-                OutlineAction("Сбросить повторы", { repSet = 1; repCount = 0 }, Modifier.fillMaxWidth())
+                OutlineAction(localizedUiText("Сбросить повторы"), { repSet = 1; repCount = 0 }, Modifier.fillMaxWidth())
             } else if (current.sec > 0) {
-                SectionLabel("ТАЙМЕР ШАГА")
+                SectionLabel(localizedUiText("ТАЙМЕР ШАГА"))
                 Text(String.format(Locale.US, "%02d:%02d", remaining / 60, remaining % 60), color = Paper, fontSize = 46.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AccentButton(if (running) "Пауза" else "Старт", { if (remaining > 0) running = !running }, Modifier.weight(1f), remaining > 0)
-                    OutlineAction("Сбросить", { running = false; remaining = current.sec }, Modifier.weight(1f))
+                    OutlineAction(localizedUiText("Сбросить"), { running = false; remaining = current.sec }, Modifier.weight(1f))
                 }
                 AccentButton(if (stepIndex == steps.lastIndex) "Завершить практику" else "Следующий шаг", ::nextStep, Modifier.fillMaxWidth(), remaining == 0)
             } else {
-                SectionLabel("СВОЙ ТЕМП")
-                Text("Выполни рекомендацию в комфортном темпе.", color = Muted, fontSize = 12.sp)
+                SectionLabel(localizedUiText("СВОЙ ТЕМП"))
+                Text(localizedUiText("Выполни рекомендацию в комфортном темпе."), color = Muted, fontSize = 12.sp)
                 AccentButton(if (stepIndex == steps.lastIndex) "Завершить практику" else "Шаг выполнен", ::nextStep, Modifier.fillMaxWidth())
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineAction("Предыдущий шаг", {
+            OutlineAction(localizedUiText("Предыдущий шаг"), {
                 if (stepIndex > 0) {
                     running = false
                     stepIndex -= 1

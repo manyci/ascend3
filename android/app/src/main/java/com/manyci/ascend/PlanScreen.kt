@@ -93,15 +93,15 @@ internal fun PlanScreen(
     if (replaceConfirm) {
         AlertDialog(
             onDismissRequest = { replaceConfirm = false },
-            title = { Text("Заменить текущий план?") },
-            text = { Text("Новый 30-дневный план заменит текущую программу на этом устройстве.") },
+            title = { Text(localizedUiText("Заменить текущий план?")) },
+            text = { Text(localizedUiText("Новый 30-дневный план заменит текущую программу на этом устройстве.")) },
             confirmButton = {
                 TextButton(onClick = {
                     replaceConfirm = false
                     onGenerate(goal, mentors.toList(), preferences())
-                }) { Text("Создать новый") }
+                }) { Text(localizedUiText("Создать новый")) }
             },
-            dismissButton = { TextButton(onClick = { replaceConfirm = false }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { replaceConfirm = false }) { Text(localizedUiText("Отмена")) } }
         )
     }
 
@@ -114,8 +114,8 @@ internal fun PlanScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
                 Column(Modifier.weight(1f)) {
-                    Text("ТВОЙ ПЛАН", color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                    Text("30 дней развития", color = Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("ТВОЙ ПЛАН"), color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text(localizedUiText("30 дней развития"), color = Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -135,29 +135,29 @@ internal fun PlanScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    AccentButton("Подтвердить и активировать", onApproveProposal, Modifier.fillMaxWidth())
+                    AccentButton(localizedUiText("Подтвердить и активировать"), onApproveProposal, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(5.dp))
-                    OutlineAction("Отклонить предложение", onDiscardProposal, Modifier.fillMaxWidth())
+                    OutlineAction(localizedUiText("Отклонить предложение"), onDiscardProposal, Modifier.fillMaxWidth())
                 }
             }
         }
         if (plan == null) {
             item {
                 Panel {
-                    Text("Создай персональную программу", color = Paper, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("Опиши цель и выбери наставников. ASCEND составит последовательный план на 30 дней.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text(localizedUiText("Создай персональную программу"), color = Paper, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("Опиши цель и выбери наставников. ASCEND составит последовательный план на 30 дней."), color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(value = goal, onValueChange = onGoalChange, modifier = Modifier.fillMaxWidth(), label = { Text("Твоя цель") }, minLines = 3, maxLines = 5)
+                    OutlinedTextField(value = goal, onValueChange = onGoalChange, modifier = Modifier.fillMaxWidth(), label = { Text(localizedUiText("Твоя цель")) }, minLines = 3, maxLines = 5)
                     Spacer(Modifier.height(12.dp))
-                    Text("УРОВЕНЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("УРОВЕНЬ"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = experience.isBlank(), onClick = { experience = "" }, label = { Text("Любой", fontSize = 10.sp) })
+                        FilterChip(selected = experience.isBlank(), onClick = { experience = "" }, label = { Text(localizedUiText("Любой"), fontSize = 10.sp) })
                         listOf("beginner" to "Начинающий", "intermediate" to "Средний", "advanced" to "Продвинутый").forEach { (id, label) ->
                             FilterChip(selected = experience == id, onClick = { experience = id }, label = { Text(label, fontSize = 10.sp) })
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Text("ВРЕМЯ В ДЕНЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("ВРЕМЯ В ДЕНЬ"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0, 10, 20, 30, 45, 60).forEach { minutes ->
                             FilterChip(selected = dailyMinutes == minutes, onClick = { dailyMinutes = minutes }, label = { Text(if (minutes == 0) "Любое" else "$minutes мин", fontSize = 9.sp) })
@@ -165,10 +165,10 @@ internal fun PlanScreen(
                     }
                     PlanPreferences(priorities, { priorities = it }, personalPreferences, { personalPreferences = it }, routine, { routine = it }, limitations, { limitations = it })
                     Spacer(Modifier.height(10.dp))
-                    Text("НАСТАВНИКИ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("НАСТАВНИКИ"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     MentorChecks(mentors, { mentors = it })
                     Spacer(Modifier.height(12.dp))
-                    AccentButton("Создать 30-дневный план", { onGenerate(goal, mentors.toList(), preferences()) }, Modifier.fillMaxWidth(), goal.trim().length >= 3 && mentors.isNotEmpty())
+                    AccentButton(localizedUiText("Создать 30-дневный план"), { onGenerate(goal, mentors.toList(), preferences()) }, Modifier.fillMaxWidth(), goal.trim().length >= 3 && mentors.isNotEmpty())
                 }
             }
         } else {
@@ -176,7 +176,7 @@ internal fun PlanScreen(
                 Panel {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            SectionLabel("ДЕНЬ " + currentDay + " ИЗ " + duration)
+                            SectionLabel(localizedUiText("ДЕНЬ ") + currentDay + " ИЗ " + duration)
                             Text(plan.optString("title", "Твой персональный план"), color = Paper, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         }
                         Text(pct.toString() + "%", color = Orange, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -201,29 +201,29 @@ internal fun PlanScreen(
             if (status == "paused") {
                 item {
                     Panel {
-                        Text("План приостановлен", color = Orange, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text("Оставшиеся дни сохраняются. Продолжи, когда будешь готов.", color = Muted, fontSize = 11.sp)
-                        AccentButton("Продолжить план", onResume, Modifier.fillMaxWidth())
+                        Text(localizedUiText("План приостановлен"), color = Orange, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedUiText("Оставшиеся дни сохраняются. Продолжи, когда будешь готов."), color = Muted, fontSize = 11.sp)
+                        AccentButton(localizedUiText("Продолжить план"), onResume, Modifier.fillMaxWidth())
                     }
                 }
             } else if (status == "completed") {
                 item {
                     Panel {
-                        Text("30-дневный цикл завершён", color = Green, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("Время оценить прогресс и начать следующий цикл.", color = Muted, fontSize = 11.sp)
+                        Text(localizedUiText("30-дневный цикл завершён"), color = Green, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedUiText("Время оценить прогресс и начать следующий цикл."), color = Muted, fontSize = 11.sp)
                         val summary = plan.optJSONObject("completionSummary")
-                        Text("Выполнено заданий: " + (summary?.optInt("completedTasks") ?: tasksDone) + " / " + (summary?.optInt("totalTasks") ?: tasksTotal), color = Paper, fontSize = 12.sp)
-                        AccentButton("Начать следующий цикл", {
+                        Text(localizedUiText("Выполнено заданий: ") + (summary?.optInt("completedTasks") ?: tasksDone) + " / " + (summary?.optInt("totalTasks") ?: tasksTotal), color = Paper, fontSize = 12.sp)
+                        AccentButton(localizedUiText("Начать следующий цикл"), {
                             onGenerate("Продолжить развитие по результатам предыдущего 30-дневного плана", mentors.toList(), preferences())
                         }, Modifier.fillMaxWidth())
                     }
                 }
             } else {
-                item { OutlineAction("Приостановить план", onPause, Modifier.fillMaxWidth()) }
+                item { OutlineAction(localizedUiText("Приостановить план"), onPause, Modifier.fillMaxWidth()) }
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel("ПРОГРАММА НА 30 ДНЕЙ")
+                    SectionLabel(localizedUiText("ПРОГРАММА НА 30 ДНЕЙ"))
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { showRevise = !showRevise }, enabled = status == "active") { Text(if (showRevise) "Скрыть правки" else "Изменить план", color = Orange, fontSize = 11.sp) }
                 }
@@ -231,21 +231,21 @@ internal fun PlanScreen(
             if (showRevise) {
                 item {
                     Panel {
-                        Text("Что нужно изменить?", color = Paper, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = reviseText, onValueChange = { reviseText = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Пожелания к обновлению") })
+                        Text(localizedUiText("Что нужно изменить?"), color = Paper, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = reviseText, onValueChange = { reviseText = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text(localizedUiText("Пожелания к обновлению")) })
                         Spacer(Modifier.height(8.dp))
                         PlanPreferences(priorities, { priorities = it }, personalPreferences, { personalPreferences = it }, routine, { routine = it }, limitations, { limitations = it })
-                        Text("НАСТАВНИКИ, ЧЬИ ЗАДАНИЯ НУЖНО ИЗМЕНИТЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedUiText("НАСТАВНИКИ, ЧЬИ ЗАДАНИЯ НУЖНО ИЗМЕНИТЬ"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         MentorChecks(mentors, { selected ->
                             mentors = selected
                             addMentors = addMentors - selected
                         }, planMentorIds)
                         Spacer(Modifier.height(8.dp))
-                        Text("ДОБАВИТЬ НАСТАВНИКОВ В ПЛАН", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedUiText("ДОБАВИТЬ НАСТАВНИКОВ В ПЛАН"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         MentorChecks(addMentors, { selected ->
                             addMentors = selected - mentors
                         }, setOf("barrett", "chico", "sean") - planMentorIds)
-                        AccentButton("Обновить план", {
+                        AccentButton(localizedUiText("Обновить план"), {
                             onRevise(reviseText, mentors.toList(), addMentors.toList(), preferences())
                             showRevise = false
                             reviseText = ""
@@ -266,7 +266,7 @@ internal fun PlanScreen(
                 Panel(Modifier.clickable { expandedDay = if (isOpen) 0 else dayNum }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("ДЕНЬ " + dayNum + " · " + day.optString("title", "День " + dayNum), color = Paper, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(localizedUiText("ДЕНЬ ") + dayNum + " · " + day.optString("title", "День " + dayNum), color = Paper, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(day.optString("description"), color = Muted, fontSize = 11.sp, maxLines = 2)
                         }
                         Text(dayDone.toString() + "/" + tasks.length(), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -275,7 +275,7 @@ internal fun PlanScreen(
                     if (isOpen) {
                         Spacer(Modifier.height(8.dp))
                         if (day.optBoolean("isRecovery") && tasks.length() == 0) {
-                            Text("День восстановления · " + day.optString("description"), color = Muted, fontSize = 12.sp)
+                            Text(localizedUiText("День восстановления · ") + day.optString("description"), color = Muted, fontSize = 12.sp)
                         }
                         for (i in 0 until tasks.length()) {
                             val task = tasks.optJSONObject(i) ?: continue
@@ -305,7 +305,7 @@ internal fun PlanScreen(
                 }
             }
             item {
-                OutlineAction("Создать новый план", { replaceConfirm = true }, Modifier.fillMaxWidth())
+                OutlineAction(localizedUiText("Создать новый план"), { replaceConfirm = true }, Modifier.fillMaxWidth())
             }
         }
     }
@@ -318,13 +318,13 @@ private fun PlanPreferences(
     routine: String, onRoutine: (String) -> Unit,
     limitations: String, onLimitations: (String) -> Unit
 ) {
-    OutlinedTextField(value = priorities, onValueChange = onPriorities, modifier = Modifier.fillMaxWidth(), label = { Text("Приоритеты") }, singleLine = true)
+    OutlinedTextField(value = priorities, onValueChange = onPriorities, modifier = Modifier.fillMaxWidth(), label = { Text(localizedUiText("Приоритеты")) }, singleLine = true)
     Spacer(Modifier.height(7.dp))
-    OutlinedTextField(value = personalPreferences, onValueChange = onPersonalPreferences, modifier = Modifier.fillMaxWidth(), label = { Text("Личные предпочтения") }, singleLine = true)
+    OutlinedTextField(value = personalPreferences, onValueChange = onPersonalPreferences, modifier = Modifier.fillMaxWidth(), label = { Text(localizedUiText("Личные предпочтения")) }, singleLine = true)
     Spacer(Modifier.height(7.dp))
-    OutlinedTextField(value = routine, onValueChange = onRoutine, modifier = Modifier.fillMaxWidth(), label = { Text("Текущая рутина") }, singleLine = true)
+    OutlinedTextField(value = routine, onValueChange = onRoutine, modifier = Modifier.fillMaxWidth(), label = { Text(localizedUiText("Текущая рутина")) }, singleLine = true)
     Spacer(Modifier.height(7.dp))
-    OutlinedTextField(value = limitations, onValueChange = onLimitations, modifier = Modifier.fillMaxWidth(), label = { Text("Ограничения или травмы") }, singleLine = true)
+    OutlinedTextField(value = limitations, onValueChange = onLimitations, modifier = Modifier.fillMaxWidth(), label = { Text(localizedUiText("Ограничения или травмы")) }, singleLine = true)
 }
 
 @Composable

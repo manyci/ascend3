@@ -48,16 +48,16 @@ internal fun ChatListScreen(
     var showCreate by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         item {
-            ScreenTitle("AI-наставники", "Персональные диалоги и совместные режимы", trailing = {
+            ScreenTitle(localizedUiText("AI-наставники"), "Персональные диалоги и совместные режимы", trailing = {
                 IconButton(onClick = { showCreate = true }) { Icon(Icons.Filled.Add, null, tint = Orange) }
             })
             Spacer(Modifier.height(8.dp))
             Panel {
-                Text("Твои разговоры хранятся локально на устройстве.", color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Сообщения для ответа отправляются на сервер ASCEND и выбранному AI-провайдеру. Фото отправляются только после твоего отдельного согласия.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text(localizedUiText("Твои разговоры хранятся локально на устройстве."), color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(localizedUiText("Сообщения для ответа отправляются на сервер ASCEND и выбранному AI-провайдеру. Фото отправляются только после твоего отдельного согласия."), color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
-        item { SectionLabel("ЛИЧНЫЕ НАСТАВНИКИ") }
+        item { SectionLabel(localizedUiText("ЛИЧНЫЕ НАСТАВНИКИ")) }
         item {
             ChatMentorCard("Barrett", "Стратегия, цели и дисциплина", SITE_ASSET + "/avatars/barrett-portrait.png", Orange) {
                 onOpenThread("barrett", listOf("barrett"), "Barrett")
@@ -73,7 +73,7 @@ internal fun ChatListScreen(
                 onOpenThread("sean", listOf("sean"), "Sean")
             }
         }
-        item { SectionLabel("ГРУППОВЫЕ РЕЖИМЫ") }
+        item { SectionLabel(localizedUiText("ГРУППОВЫЕ РЕЖИМЫ")) }
         item {
             ChatMentorCard("Duo", "Barrett + Chico · два взгляда на задачу", SITE_ASSET + "/avatars/duo.jpg", Orange) {
                 onOpenThread("duo", listOf("barrett", "chico"), "Duo")
@@ -85,11 +85,11 @@ internal fun ChatListScreen(
             }
         }
         item {
-            SectionLabel("ИСТОРИЯ ДИАЛОГОВ")
+            SectionLabel(localizedUiText("ИСТОРИЯ ДИАЛОГОВ"))
             val known = listOf("barrett" to "Barrett", "chico" to "Chico", "sean" to "Sean", "duo" to "Duo", "trio" to "Trio")
             val recent = known.filter { (id, _) -> AscendStore.readChatMessages(snapshot.chatJson, id).isNotEmpty() }
             if (recent.isEmpty()) {
-                Text("Пока нет сохранённых сообщений.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(localizedUiText("Пока нет сохранённых сообщений."), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
             } else recent.forEach { (id, name) ->
                 val count = AscendStore.readChatMessages(snapshot.chatJson, id).size
                 Row(
@@ -159,10 +159,10 @@ private fun CreateGroupDialog(onDismiss: () -> Unit, onCreate: (String, List<Str
     var selected by rememberSaveable { mutableStateOf(setOf("barrett", "chico")) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Новая группа наставников") },
+        title = { Text(localizedUiText("Новая группа наставников")) },
         text = {
             Column {
-                OutlinedTextField(value = name, onValueChange = { name = it.take(48) }, label = { Text("Название группы") }, singleLine = true)
+                OutlinedTextField(value = name, onValueChange = { name = it.take(48) }, label = { Text(localizedUiText("Название группы")) }, singleLine = true)
                 Spacer(Modifier.height(10.dp))
                 listOf("barrett" to "Barrett", "chico" to "Chico", "sean" to "Sean").forEach { (id, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -170,16 +170,16 @@ private fun CreateGroupDialog(onDismiss: () -> Unit, onCreate: (String, List<Str
                         Text(label, color = when (id) { "chico" -> Blue; "sean" -> Purple; else -> Orange })
                     }
                 }
-                Text("Выбери двух или трёх наставников.", color = Muted, fontSize = 11.sp)
+                Text(localizedUiText("Выбери двух или трёх наставников."), color = Muted, fontSize = 11.sp)
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { if (selected.size >= 2 && name.isNotBlank()) onCreate(name.trim(), listOf("barrett", "chico", "sean").filter { it in selected }) },
                 enabled = selected.size in 2..3 && name.isNotBlank()
-            ) { Text("Создать") }
+            ) { Text(localizedUiText("Создать")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(localizedUiText("Отмена")) } }
     )
 }
 
@@ -240,7 +240,7 @@ internal fun ChatThreadScreen(
             TextButton(onClick = onOpenPlan) {
                 Icon(Icons.Filled.FitnessCenter, null, tint = Orange, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("План", color = Orange, fontSize = 11.sp)
+                Text(localizedUiText("План"), color = Orange, fontSize = 11.sp)
             }
         }
         Divider(color = Line)
@@ -252,8 +252,8 @@ internal fun ChatThreadScreen(
             if (messages.isEmpty()) {
                 item {
                     Panel {
-                        Text("Привет. Я " + title + ".", color = Orange, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Расскажи о своей цели, и мы разберём её вместе.", color = Paper, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text(localizedUiText("Привет. Я ") + title + ".", color = Orange, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(localizedUiText("Расскажи о своей цели, и мы разберём её вместе."), color = Paper, fontSize = 13.sp, lineHeight = 19.sp)
                     }
                 }
                 item {
@@ -296,7 +296,7 @@ internal fun ChatThreadScreen(
                                             editDraft = message.text
                                         },
                                         enabled = !sending && message.status != "sending"
-                                    ) { Text("Изменить", fontSize = 10.sp, color = Muted) }
+                                    ) { Text(localizedUiText("Изменить"), fontSize = 10.sp, color = Muted) }
                                     if (message.status == "error") {
                                         TextButton(onClick = { onRetry(message) }, enabled = !sending) {
                                             val failed = message.failedTargets
@@ -309,7 +309,7 @@ internal fun ChatThreadScreen(
                                 } else {
                                     if (message.status == "sent") {
                                         TextButton(onClick = { onRegenerate(message) }, enabled = !sending) {
-                                            Text("Перегенерировать", fontSize = 10.sp, color = Muted)
+                                            Text(localizedUiText("Перегенерировать"), fontSize = 10.sp, color = Muted)
                                         }
                                     }
                                 }
@@ -343,12 +343,12 @@ internal fun ChatThreadScreen(
         if (selectedImage != null) {
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Image, null, tint = Orange)
-                Text("Фотография выбрана", color = Paper, fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                Text(localizedUiText("Фотография выбрана"), color = Paper, fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
                 IconButton(onClick = { selectedImage = null; consent = false }) { Icon(Icons.Filled.Close, null, tint = Muted) }
             }
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = consent, onCheckedChange = { consent = it })
-                Text("Согласен отправить фото AI-провайдеру для анализа", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                Text(localizedUiText("Согласен отправить фото AI-провайдеру для анализа"), color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
             }
         }
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(9.dp), verticalAlignment = Alignment.Bottom) {
@@ -357,7 +357,7 @@ internal fun ChatThreadScreen(
             }
             OutlinedTextField(
                 value = input, onValueChange = { input = it.take(1500); onDraftChanged(input) },
-                modifier = Modifier.weight(1f), placeholder = { Text("Сообщение…") },
+                modifier = Modifier.weight(1f), placeholder = { Text(localizedUiText("Сообщение…")) },
                 maxLines = 4, shape = RoundedCornerShape(16.dp)
             )
             IconButton(
@@ -378,7 +378,7 @@ internal fun ChatThreadScreen(
     if (showAutonomousSettings && mentors.size >= 2) {
         AlertDialog(
             onDismissRequest = { showAutonomousSettings = false },
-            title = { Text("Автономная инициатива") },
+            title = { Text(localizedUiText("Автономная инициатива")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -387,8 +387,8 @@ internal fun ChatThreadScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Разрешить инициативу", color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Можно отключить в любой момент", color = Muted, fontSize = 10.sp)
+                            Text(localizedUiText("Разрешить инициативу"), color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(localizedUiText("Можно отключить в любой момент"), color = Muted, fontSize = 10.sp)
                         }
                         Switch(
                             checked = autonomousConfig.allowInitiative && autonomousConfig.frequency != "off",
@@ -400,7 +400,7 @@ internal fun ChatThreadScreen(
                             }
                         )
                     }
-                    Text("Частота", color = Paper, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("Частота"), color = Paper, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     listOf("rare" to "Редко", "normal" to "Обычно", "active" to "Часто").forEach { (value, label) ->
                         Row(
                             Modifier.fillMaxWidth().clickable {
@@ -415,16 +415,16 @@ internal fun ChatThreadScreen(
                             Text(label, color = Paper, fontSize = 12.sp)
                         }
                     }
-                    Text("В фоне, при наборе текста и после лимита ответов инициатива не запускается.", color = Muted, fontSize = 10.sp)
+                    Text(localizedUiText("В фоне, при наборе текста и после лимита ответов инициатива не запускается."), color = Muted, fontSize = 10.sp)
                 }
             },
-            confirmButton = { TextButton(onClick = { showAutonomousSettings = false }) { Text("Готово", color = Orange) } }
+            confirmButton = { TextButton(onClick = { showAutonomousSettings = false }) { Text(localizedUiText("Готово"), color = Orange) } }
         )
     }
     if (editingMessage != null) {
         AlertDialog(
             onDismissRequest = { editingMessageId = "" },
-            title = { Text("Изменить сообщение") },
+            title = { Text(localizedUiText("Изменить сообщение")) },
             text = {
                 OutlinedTextField(
                     value = editDraft,
@@ -441,10 +441,10 @@ internal fun ChatThreadScreen(
                         editingMessageId = ""
                     },
                     enabled = editDraft.trim().isNotEmpty() && !sending
-                ) { Text("Изменить и отправить", color = Orange) }
+                ) { Text(localizedUiText("Изменить и отправить"), color = Orange) }
             },
             dismissButton = {
-                TextButton(onClick = { editingMessageId = "" }) { Text("Отмена") }
+                TextButton(onClick = { editingMessageId = "" }) { Text(localizedUiText("Отмена")) }
             }
         )
     }

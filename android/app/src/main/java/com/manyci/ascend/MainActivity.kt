@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -354,6 +355,7 @@ private fun AscendApp() {
     }
 
     AscendTheme(light = snapshot.theme == "light") {
+    CompositionLocalProvider(LocalAscendLanguage provides snapshot.language) {
     AscendScaffold(
         selectedTab = activeTab,
         onSelectTab = { tab -> route = tab },
@@ -389,7 +391,7 @@ private fun AscendApp() {
                     AscendStore.studyGuide(context, selectedGuide)
                     notice = "Гайд отмечен как изученный"
                 } }
-            ) else EmptyScreen("Гайд не найден", onBack = { route = "guides" })
+            ) else EmptyScreen(localizedUiText("Гайд не найден"), onBack = { route = "guides" })
             "practice" -> if (practiceGuide != null) {
                 val routine = remember(practiceGuide.id) { AscendStore.loadPracticeRoutine(context, practiceGuide.id) }
                 val resume = snapshot.practiceResume?.takeIf { it.guideId == practiceGuide.id }
@@ -410,7 +412,7 @@ private fun AscendApp() {
                         }
                     }
                 )
-            } else EmptyScreen("Практика не найдена", onBack = { route = "guides" })
+            } else EmptyScreen(localizedUiText("Практика не найдена"), onBack = { route = "guides" })
             "chat" -> ChatListScreen(
                 snapshot = snapshot,
                 onOpenThread = ::openThread,
@@ -659,8 +661,9 @@ private fun AscendApp() {
                     }
                 }
             )
-            else -> EmptyScreen("Раздел не найден", onBack = ::goBack)
+            else -> EmptyScreen(localizedUiText("Раздел не найден"), onBack = ::goBack)
         }
     }
     }
+}
 }
