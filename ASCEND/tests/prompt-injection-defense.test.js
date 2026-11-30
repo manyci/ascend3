@@ -81,7 +81,7 @@ async function run() {
   assert.ok(fallbackSeen[0].content.includes(SECURITY_MARKER), 'Cloudflare prompt must receive the shared security policy');
   assert.ok(fallbackSeen[0].content.includes('FALLBACK BASE INSTRUCTIONS'));
 
-  process.stdout.write('Prompt-injection defense tests passed.\\n');
+  process.stdout.write('Prompt-injection defense tests passed.\n');
 }
 
 run().catch((error) => {
