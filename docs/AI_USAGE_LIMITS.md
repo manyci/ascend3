@@ -38,8 +38,10 @@ The IP allowance is intentionally higher than the per-profile allowance to avoid
 
 Production uses Upstash Redis REST for atomic, shared reservations across Vercel serverless instances. Configure these Vercel Production and Preview environment variables from the Upstash database's REST connection details:
 
-- `UPSTASH_REDIS_REST_URL`
-- `UPSTASH_REDIS_REST_TOKEN`
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (canonical names), or
+- `UPSTASH_REDIS_REST_KV_REST_API_URL` and `UPSTASH_REDIS_REST_KV_REST_API_TOKEN` (the names created by the Vercel Upstash integration when its prefix is `UPSTASH_REDIS_REST`).
+
+ASCEND accepts either pair. Use the standard REST API token, not the read-only token. Keep it server-only and do not paste it into chat, source code, or client-side variables.
 
 Without Redis, production AI routes fail closed with `AI_QUOTA_STORE_UNAVAILABLE`; Preview and local development use an in-process fallback only for testing. That fallback is not a production-safe shared quota.
 
