@@ -88,7 +88,7 @@ internal fun ProgressPhotosScreen(
         val photo = detailPhoto!!
         AlertDialog(
             onDismissRequest = { detailPhoto = null },
-            title = { Text(photoLabel(photo.label)) },
+            title = { Text(localizedUiText(photoLabel(photo.label))) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     AsyncImage(
@@ -155,8 +155,10 @@ internal fun ProgressPhotosScreen(
                         ComparePlaceholder("ПОСЛЕ", Modifier.weight(1f))
                     }
                     Text(
-                        if (photos.isEmpty()) "Добавь фотографию, а затем ещё одну, чтобы сравнить изменения."
-                        else "Добавь ещё одну фотографию для сравнения.",
+                        localizedUiText(
+                            if (photos.isEmpty()) "Добавь фотографию, а затем ещё одну, чтобы сравнить изменения."
+                            else "Добавь ещё одну фотографию для сравнения."
+                        ),
                         color = Muted,
                         fontSize = 11.sp,
                         lineHeight = 16.sp
@@ -229,7 +231,7 @@ internal fun ProgressPhotosScreen(
                 ) {
                     AsyncImage(
                         model = ProgressPhotoFiles.file(context, photo.thumbName),
-                        contentDescription = photoLabel(photo.label),
+                        contentDescription = localizedUiText(photoLabel(photo.label)),
                         modifier = Modifier.size(82.dp).clip(RoundedCornerShape(13.dp))
                             .then(if (snapshot.blurPhotos && photo.id !in revealed) Modifier.blur(13.dp) else Modifier),
                         contentScale = ContentScale.Crop
