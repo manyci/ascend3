@@ -13,6 +13,7 @@ The server enforces one shared daily allowance across Barrett, Chico, Sean, Duo,
 | Duo text reply (two mentor calls) | 2 |
 | Duo reply with a photo | 5 |
 | Trio text reply (three mentor calls) | 3 |
+| One automatic Duo/Trio follow-up reply | 1 |
 | Trio reply with a photo | 6 |
 | New 30-day plan | 10 |
 | New plan with photos | 13 |
