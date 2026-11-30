@@ -33,6 +33,18 @@ private fun AscendApp() {
     val scope = rememberCoroutineScope()
     val catalog = remember { AscendStore.loadCatalog(context) }
     val snapshot by AscendStore.observe(context, catalog).collectAsState(initial = AppSnapshot())
+    var route by rememberSaveable { mutableStateOf("home") }
+    var selectedGuideId by rememberSaveable { mutableStateOf("") }
+    var practiceGuideId by rememberSaveable { mutableStateOf("") }
+    var selectedThreadId by rememberSaveable { mutableStateOf("barrett") }
+    var selectedThreadMentors by rememberSaveable { mutableStateOf(listOf("barrett")) }
+    var selectedThreadName by rememberSaveable { mutableStateOf("Barrett") }
+    var planGoal by rememberSaveable { mutableStateOf("") }
+    var chatSending by rememberSaveable { mutableStateOf(false) }
+    var photoSaving by rememberSaveable { mutableStateOf(false) }
+    var photoSaveError by rememberSaveable { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+
     val createBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             try {
@@ -60,17 +72,6 @@ private fun AscendApp() {
             } catch (e: Exception) { notice = e.message ?: "Не удалось восстановить резервную копию" }
         }
     }
-    var route by rememberSaveable { mutableStateOf("home") }
-    var selectedGuideId by rememberSaveable { mutableStateOf("") }
-    var practiceGuideId by rememberSaveable { mutableStateOf("") }
-    var selectedThreadId by rememberSaveable { mutableStateOf("barrett") }
-    var selectedThreadMentors by rememberSaveable { mutableStateOf(listOf("barrett")) }
-    var selectedThreadName by rememberSaveable { mutableStateOf("Barrett") }
-    var planGoal by rememberSaveable { mutableStateOf("") }
-    var chatSending by rememberSaveable { mutableStateOf(false) }
-    var photoSaving by rememberSaveable { mutableStateOf(false) }
-    var photoSaveError by rememberSaveable { mutableStateOf<String?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         AscendStore.ensureToday(context, catalog)
