@@ -132,10 +132,11 @@ async function redisCommand(command) {
 }
 
 function actionPolicy(action) {
-  if (action === 'plan-generate') return { dailyLimit: readLimits().dailyPlanGenerations, photo: false };
-  if (action === 'plan-revise') return { dailyLimit: readLimits().dailyPlanRevisions, photo: false };
-  if (action.endsWith('-photo') || action === 'photo-analysis') return { dailyLimit: 0, photo: true };
-  return { dailyLimit: 0, photo: false };
+  const baseAction = String(action || '').replace(/-photo$/, '');
+  const photo = String(action || '').endsWith('-photo') || action === 'photo-analysis';
+  if (baseAction === 'plan-generate') return { baseAction, dailyLimit: readLimits().dailyPlanGenerations, photo };
+  if (baseAction === 'plan-revise') return { baseAction, dailyLimit: readLimits().dailyPlanRevisions, photo };
+  return { baseAction, dailyLimit: 0, photo };
 }
 
 function denial(status, code, message, retryAfterSec = null) {
@@ -268,7 +269,7 @@ async function reserveAICredits({ req, clientId, action, credits, requestId, lan
   const ipDailyKey = prefix + 'ip:' + ipHash + ':day:' + ids.day;
   const ipMinuteKey = prefix + 'ip:' + ipHash + ':minute:' + ids.minute;
   const globalDailyKey = prefix + 'global:day:' + ids.day;
-  const actionKey = prefix + 'user:' + clientHash + ':action:' + String(action || 'chat') + ':' + ids.day;
+  const actionKey = prefix + 'user:' + clientHash + ':action:' + policy.baseAction + ':' + ids.day;
   const photosKey = prefix + 'user:' + clientHash + ':photos:' + ids.day;
   const inflightKey = prefix + 'user:' + clientHash + ':inflight';
 
@@ -333,10 +334,10 @@ function getRequestPolicy(req, scope) {
     return { action: 'guide', credits: 2, hasPhoto: false };
   }
   if (path === '/generate' && String(body.goalDescription || '').trim().length >= 3) {
-    return { action: 'plan-generate', credits: 10 + (hasPhoto ? 3 : 0), hasPhoto };
+    return { action: hasPhoto ? 'plan-generate-photo' : 'plan-generate', credits: 10 + (hasPhoto ? 3 : 0), hasPhoto };
   }
   if (path === '/revise' && String(body.changeRequest || '').trim().length >= 3 && Array.isArray(body.basePlan?.days) && body.basePlan.days.length === 30) {
-    return { action: 'plan-revise', credits: 5 + (hasPhoto ? 3 : 0), hasPhoto };
+    return { action: hasPhoto ? 'plan-revise-photo' : 'plan-revise', credits: 5 + (hasPhoto ? 3 : 0), hasPhoto };
   }
   return null;
 }
