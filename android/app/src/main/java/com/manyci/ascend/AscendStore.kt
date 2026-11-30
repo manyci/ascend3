@@ -86,6 +86,7 @@ internal data class AppSnapshot(
     val chatJson: String = "{}",
     val groupsJson: String = "{}",
     val planJson: String = "",
+    val pendingPlanProposalJson: String = "",
     val planDone: Set<String> = emptySet(),
     val theme: String = "dark",
     val language: String = "ru",
@@ -120,6 +121,7 @@ internal object AscendStore {
     private val CHATS = stringPreferencesKey("chat_threads_json")
     private val GROUPS = stringPreferencesKey("chat_groups_json")
     private val PLAN = stringPreferencesKey("personal_plan_json")
+    private val PLAN_PROPOSAL = stringPreferencesKey("personal_plan_proposal_json")
     private val PLAN_DONE = stringSetPreferencesKey("personal_plan_done")
     private val THEME = stringPreferencesKey("theme")
     private val LANGUAGE = stringPreferencesKey("language")
@@ -212,6 +214,7 @@ internal object AscendStore {
             chatJson = this[CHATS] ?: "{}",
             groupsJson = this[GROUPS] ?: "{}",
             planJson = this[PLAN] ?: "",
+            pendingPlanProposalJson = this[PLAN_PROPOSAL] ?: "",
             planDone = this[PLAN_DONE] ?: emptySet(),
             theme = this[THEME] ?: "dark",
             language = this[LANGUAGE] ?: "ru",
@@ -529,11 +532,96 @@ internal object AscendStore {
         } catch (_: Exception) { start }
     }
 
-    suspend fun savePlan(context: Context, raw: String) {
-        context.ascendDataStore.edit { p ->
-            p[PLAN] = raw
-            p[PLAN_DONE] = emptySet()
+    suspend fun savePlanProposal(context: Context, rawPlan: String, mode: String, editingMentors: List<String> = emptyList()) {
+        val proposal = JSONObject()
+            .put("plan", JSONObject(rawPlan))
+            .put("mode", if (mode == "revise") "revise" else "new")
+            .put("editingMentors", JSONArray(editingMentors))
+            .put("createdAt", System.currentTimeMillis())
+        context.ascendDataStore.edit { it[PLAN_PROPOSAL] = proposal.toString() }
+    }
+
+    private fun mergePlanRevision(previous: JSONObject, revised: JSONObject, editingMentors: Set<String>): JSONObject {
+        val merged = JSONObject(previous.toString())
+        val oldDays = previous.optJSONArray("days") ?: JSONArray()
+        val newDays = revised.optJSONArray("days") ?: JSONArray()
+        val currentDay = previous.optInt("currentDay", 1).coerceIn(1, 30)
+        for (dayIndex in 0 until minOf(30, oldDays.length())) {
+            val oldDay = oldDays.optJSONObject(dayIndex) ?: continue
+            val dayNumber = oldDay.optInt("dayNumber", dayIndex + 1)
+            if (dayNumber < currentDay) continue
+            val revDay = (0 until newDays.length()).mapNotNull { newDays.optJSONObject(it) }
+                .firstOrNull { it.optInt("dayNumber") == dayNumber } ?: continue
+            val oldTasks = oldDay.optJSONArray("tasks") ?: JSONArray()
+            val revTasks = revDay.optJSONArray("tasks") ?: JSONArray()
+            val preserved = mutableListOf<JSONObject>()
+            val preservedIds = mutableSetOf<String>()
+            for (i in 0 until oldTasks.length()) {
+                val task = oldTasks.optJSONObject(i) ?: continue
+                val mentor = task.optString("mentorId", "barrett")
+                if (task.optString("completionStatus") == "completed" || mentor !in editingMentors) {
+                    preserved.add(JSONObject(task.toString()))
+                    preservedIds.add(task.optString("id"))
+                }
+            }
+            val combined = JSONArray()
+            preserved.forEach { combined.put(it) }
+            for (i in 0 until revTasks.length()) {
+                val task = revTasks.optJSONObject(i) ?: continue
+                val mentor = task.optString("mentorId", editingMentors.firstOrNull() ?: "barrett")
+                val id = task.optString("id")
+                if (mentor in editingMentors && id !in preservedIds) {
+                    val copy = JSONObject(task.toString())
+                    copy.put("completionStatus", "pending")
+                    copy.put("completedAt", JSONObject.NULL)
+                    copy.put("paidXp", false)
+                    combined.put(copy)
+                }
+            }
+            oldDay.put("tasks", combined)
+            oldDay.put("title", revDay.optString("title", oldDay.optString("title")))
+            oldDay.put("description", revDay.optString("description", oldDay.optString("description")))
+            oldDay.put("date", dayDate(merged.optString("startDate"), dayNumber - 1))
+            oldDay.put("completionStatus", when {
+                combined.length() == 0 -> if (oldDay.optBoolean("isRecovery")) "completed" else "pending"
+                (0 until combined.length()).all { combined.optJSONObject(it)?.optString("completionStatus") == "completed" } -> "completed"
+                (0 until combined.length()).any { combined.optJSONObject(it)?.optString("completionStatus") == "completed" } -> "in_progress"
+                else -> "pending"
+            })
+            oldDay.put("estimatedTotalDuration", (0 until combined.length()).sumOf { combined.optJSONObject(it)?.optInt("estimatedDuration", 5) ?: 5 })
+            oldDays.put(dayIndex, oldDay)
         }
+        merged.put("days", oldDays)
+        merged.put("currentDay", currentDay)
+        merged.put("durationDays", 30)
+        merged.put("startDate", previous.optString("startDate"))
+        merged.put("status", "active")
+        merged.put("version", previous.optInt("version", 1) + 1)
+        if (revised.has("title")) merged.put("title", revised.optString("title"))
+        if (revised.has("description")) merged.put("description", revised.optString("description"))
+        return merged
+    }
+
+    suspend fun approvePlanProposal(context: Context) {
+        context.ascendDataStore.edit { p ->
+            val proposal = try { JSONObject(p[PLAN_PROPOSAL] ?: "") } catch (_: Exception) { null } ?: return@edit
+            val incoming = proposal.optJSONObject("plan") ?: return@edit
+            val previous = try { JSONObject(p[PLAN] ?: "") } catch (_: Exception) { null }
+            val nextPlan = if (proposal.optString("mode") == "revise" && previous != null) {
+                val editArray = proposal.optJSONArray("editingMentors") ?: JSONArray()
+                val editing = (0 until editArray.length()).map { editArray.optString(it) }.toSet()
+                mergePlanRevision(previous, incoming, editing)
+            } else {
+                JSONObject(preparePlan(incoming))
+            }
+            p[PLAN] = nextPlan.toString()
+            p[PLAN_PROPOSAL] = ""
+            if (proposal.optString("mode") != "revise" || previous == null) p[PLAN_DONE] = emptySet()
+        }
+    }
+
+    suspend fun discardPlanProposal(context: Context) {
+        context.ascendDataStore.edit { it[PLAN_PROPOSAL] = "" }
     }
 
     private fun shiftDate(value: String, offset: Int): String {
