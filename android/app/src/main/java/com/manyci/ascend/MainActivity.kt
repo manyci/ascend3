@@ -1,0 +1,260 @@
+package com.manyci.ascend
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(7, 7, 9)
+        window.navigationBarColor = android.graphics.Color.rgb(7, 7, 9)
+        setContent { AscendTheme { AscendApp() } }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun AscendApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val catalog = remember { AscendStore.loadCatalog(context) }
+    val snapshot by AscendStore.observe(context, catalog).collectAsState(initial = AppSnapshot())
+    var route by rememberSaveable { mutableStateOf("home") }
+    var selectedGuideId by rememberSaveable { mutableStateOf("") }
+    var practiceGuideId by rememberSaveable { mutableStateOf("") }
+    var selectedThreadId by rememberSaveable { mutableStateOf("barrett") }
+    var selectedThreadMentors by rememberSaveable { mutableStateOf(listOf("barrett")) }
+    var selectedThreadName by rememberSaveable { mutableStateOf("Barrett") }
+    var planGoal by rememberSaveable { mutableStateOf("") }
+    var notice by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        AscendStore.ensureToday(context, catalog)
+        AscendStore.ensureClientId(context)
+    }
+
+    val selectedGuide = catalog.guides.firstOrNull { it.id == selectedGuideId }
+    val practiceGuide = catalog.guides.firstOrNull { it.id == practiceGuideId }
+
+    fun openGuide(id: String) {
+        selectedGuideId = id
+        route = "guide"
+    }
+    fun openPractice(id: String) {
+        practiceGuideId = id
+        route = "practice"
+    }
+    fun openThread(id: String, mentors: List<String>, name: String) {
+        selectedThreadId = id
+        selectedThreadMentors = mentors
+        selectedThreadName = name
+        route = "chatThread"
+    }
+    fun goBack() {
+        route = when (route) {
+            "guide" -> "guides"
+            "practice" -> "guide"
+            "chatThread" -> "chat"
+            "plan" -> if (selectedThreadId.isNotBlank()) "chatThread" else "home"
+            "settings" -> "profile"
+            else -> "home"
+        }
+    }
+
+    BackHandler(enabled = route !in setOf("home", "guides", "chat", "progress", "profile")) {
+        goBack()
+    }
+
+    val activeTab = when (route) {
+        "guide" -> "guides"
+        "practice" -> "guides"
+        "chatThread" -> "chat"
+        "plan" -> if (selectedThreadId.isNotBlank()) "chat" else "home"
+        "settings" -> "profile"
+        else -> route
+    }
+
+    AscendScaffold(
+        selectedTab = activeTab,
+        onSelectTab = { tab -> route = tab },
+        notice = notice,
+        onNoticeDismiss = { notice = null }
+    ) {
+        when (route) {
+            "home" -> HomeScreen(
+                snapshot = snapshot,
+                onOpenGuide = ::openGuide,
+                onOpenPlan = { selectedThreadId = ""; route = "plan" },
+                onOpenTasks = { route = "guides" },
+                onToggleTask = { task -> scope.launch {
+                    AscendStore.toggleDailyTask(context, task)
+                    notice = "+ " + task.xp + " XP"
+                } }
+            )
+            "guides" -> GuidesScreen(
+                catalog = catalog,
+                favorites = snapshot.favorites,
+                studied = snapshot.studied,
+                onOpenGuide = ::openGuide,
+                onToggleFavorite = { id -> scope.launch { AscendStore.toggleFavorite(context, id) } }
+            )
+            "guide" -> if (selectedGuide != null) GuideDetailScreen(
+                guide = selectedGuide,
+                isFavorite = selectedGuide.id in snapshot.favorites,
+                isStudied = selectedGuide.id in snapshot.studied,
+                onBack = { route = "guides" },
+                onPractice = { openPractice(selectedGuide.id) },
+                onFavorite = { scope.launch { AscendStore.toggleFavorite(context, selectedGuide.id) } },
+                onStudy = { scope.launch {
+                    AscendStore.studyGuide(context, selectedGuide)
+                    notice = "Гайд отмечен как изученный"
+                } }
+            ) else EmptyScreen("Гайд не найден", onBack = { route = "guides" })
+            "practice" -> if (practiceGuide != null) PracticeScreen(
+                guide = practiceGuide,
+                onBack = { route = "guide" },
+                onFinish = {
+                    scope.launch {
+                        AscendStore.studyGuide(context, practiceGuide)
+                        route = "guide"
+                        notice = "Практика завершена"
+                    }
+                }
+            ) else EmptyScreen("Практика не найдена", onBack = { route = "guides" })
+            "chat" -> ChatListScreen(
+                snapshot = snapshot,
+                onOpenThread = ::openThread,
+                onCreateGroup = { name, mentors ->
+                    val id = "grp_" + mentors.joinToString("_")
+                    openThread(id, mentors, name)
+                }
+            )
+            "chatThread" -> ChatThreadScreen(
+                snapshot = snapshot,
+                threadId = selectedThreadId,
+                title = selectedThreadName,
+                mentors = selectedThreadMentors,
+                onBack = { route = "chat" },
+                onOpenPlan = { route = "plan" },
+                onSend = { text, image ->
+                    scope.launch {
+                        val client = snapshot.clientId.ifBlank { AscendStore.ensureClientId(context) }
+                        val history = AscendStore.readChatMessages(snapshot.chatJson, selectedThreadId)
+                        val result = AscendApi.sendChat(
+                            context = context,
+                            clientId = client,
+                            language = snapshot.language,
+                            nickname = snapshot.nickname,
+                            threadId = selectedThreadId,
+                            mentors = selectedThreadMentors,
+                            history = history,
+                            text = text,
+                            image = image,
+                            allowCloudflareFallback = snapshot.cloudflareFallback,
+                            sharedMemory = snapshot.sharedMemory,
+                            groupName = selectedThreadName
+                        )
+                        notice = result.exceptionOrNull()?.message
+                    }
+                }
+            )
+            "plan" -> PlanScreen(
+                snapshot = snapshot,
+                goal = planGoal,
+                onGoalChange = { planGoal = it },
+                onGenerate = { goal, mentors, preferences ->
+                    scope.launch {
+                        notice = "Составляем твой 30-дневный план…"
+                        val client = snapshot.clientId.ifBlank { AscendStore.ensureClientId(context) }
+                        val history = AscendStore.readChatMessages(snapshot.chatJson, selectedThreadId)
+                        val result = AscendApi.generatePlan(
+                            clientId = client,
+                            language = snapshot.language,
+                            goal = goal,
+                            mentors = mentors,
+                            preferences = preferences,
+                            conversation = history
+                        )
+                        result.onSuccess {
+                            AscendStore.savePlan(context, it.toString())
+                            planGoal = ""
+                            notice = "План готов и сохранён на устройстве"
+                        }.onFailure { notice = it.message ?: "Не удалось создать план" }
+                    }
+                },
+                onRevise = { change, mentors, preferences ->
+                    scope.launch {
+                        val base = try { org.json.JSONObject(snapshot.planJson) } catch (_: Exception) { null }
+                        if (base == null) {
+                            notice = "Нет плана для изменений"
+                        } else {
+                            notice = "Обновляем твой план…"
+                            val currentDay = base.optInt("currentDay", 1).coerceIn(1, 30)
+                            val result = AscendApi.revisePlan(
+                                clientId = snapshot.clientId.ifBlank { AscendStore.ensureClientId(context) },
+                                language = snapshot.language,
+                                basePlan = base,
+                                changeRequest = change,
+                                mentors = mentors,
+                                currentDay = currentDay,
+                                preferences = preferences
+                            )
+                            result.onSuccess {
+                                AscendStore.savePlan(context, it.toString())
+                                notice = "План обновлён"
+                            }.onFailure { notice = it.message ?: "Не удалось обновить план" }
+                        }
+                    }
+                },
+                onToggleTask = { id -> scope.launch { AscendStore.togglePlanTask(context, id) } },
+                onBack = ::goBack
+            )
+            "progress" -> ProgressScreen(
+                snapshot = snapshot,
+                onOpenPlan = { selectedThreadId = ""; route = "plan" },
+                onOpenPhotos = { notice = "Раздел фотоальбома переносится следующим этапом" }
+            )
+            "profile" -> ProfileScreen(
+                snapshot = snapshot,
+                onOpenSettings = { route = "settings" },
+                onSaveNickname = { value -> scope.launch { AscendStore.updateNickname(context, value) } }
+            )
+            "settings" -> SettingsScreen(
+                snapshot = snapshot,
+                onBack = { route = "profile" },
+                onSetTheme = { value -> scope.launch { AscendStore.updateSetting(context, "theme", value) } },
+                onSetLanguage = { value -> scope.launch { AscendStore.updateSetting(context, "language", value) } },
+                onToggle = { key, value -> scope.launch { AscendStore.updateToggle(context, key, value) } },
+                onExport = {
+                    val json = AscendStore.buildBackup(snapshot)
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "ASCEND backup")
+                        putExtra(android.content.Intent.EXTRA_TEXT, json)
+                    }
+                    context.startActivity(android.content.Intent.createChooser(send, "Экспортировать резервную копию"))
+                },
+                onErase = {
+                    scope.launch {
+                        AscendStore.clearAll(context)
+                        AscendStore.ensureToday(context, catalog)
+                        AscendStore.ensureClientId(context)
+                        route = "home"
+                        notice = "Локальные данные очищены"
+                    }
+                }
+            )
+            else -> EmptyScreen("Раздел не найден", onBack = ::goBack)
+        }
+    }
+}
