@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -12,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -206,7 +208,7 @@ internal fun PlanScreen(
                             Text(day.optString("description"), color = Muted, fontSize = 11.sp, maxLines = 2)
                         }
                         Text(dayDone.toString() + "/" + tasks.length(), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Icon(Icons.Filled.ArrowForward, null, tint = Muted, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Filled.ChevronRight, null, tint = Muted, modifier = Modifier.size(15.dp))
                     }
                     if (isOpen) {
                         Spacer(Modifier.height(8.dp))
