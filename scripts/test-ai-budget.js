@@ -107,6 +107,22 @@ async function run() {
     }, 'trio');
     assert.strictEqual(trioPolicy.credits, 3);
 
+    const duoAutonomousPolicy = getRequestPolicy({
+      method: 'POST',
+      path: '/autonomous',
+      body: { clientId: 'client_123', messages: [{ role: 'user', text: 'Hi' }, { role: 'assistant', text: 'Hello' }] },
+      get: () => 'client_123',
+    }, 'duo');
+    assert.strictEqual(duoAutonomousPolicy.credits, 1);
+
+    const trioAutonomousPolicy = getRequestPolicy({
+      method: 'POST',
+      path: '/autonomous',
+      body: { clientId: 'client_123', messages: [{ role: 'user', text: 'Hi' }, { role: 'assistant', text: 'Hello' }] },
+      get: () => 'client_123',
+    }, 'trio');
+    assert.strictEqual(trioAutonomousPolicy.credits, 1);
+
     const planPolicy = getRequestPolicy({
       method: 'POST',
       path: '/generate',
