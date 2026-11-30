@@ -37,6 +37,8 @@ async function run() {
     'VERCEL_ENV',
     'UPSTASH_REDIS_REST_URL',
     'UPSTASH_REDIS_REST_TOKEN',
+    'UPSTASH_REDIS_REST_KV_REST_API_URL',
+    'UPSTASH_REDIS_REST_KV_REST_API_TOKEN',
     'AI_USER_DAILY_CREDITS',
     'AI_USER_MINUTE_CREDITS',
     'AI_IP_DAILY_CREDITS',
@@ -53,6 +55,8 @@ async function run() {
     process.env.VERCEL_ENV = 'development';
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.UPSTASH_REDIS_REST_KV_REST_API_URL;
+    delete process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN;
     process.env.AI_USER_DAILY_CREDITS = '100';
     process.env.AI_USER_MINUTE_CREDITS = '120';
     process.env.AI_IP_DAILY_CREDITS = '500';
@@ -187,6 +191,37 @@ async function run() {
     assert.strictEqual(photo6.ok, false);
     assert.strictEqual(photo6.error.code, 'PHOTO_DAILY_LIMIT');
 
+    // The Vercel Upstash integration creates prefixed KV_REST_API variables.
+    // Verify that ASCEND can use those exact names without exposing the token.
+    _resetMemoryForTests();
+    process.env.VERCEL_ENV = 'preview';
+    process.env.UPSTASH_REDIS_REST_KV_REST_API_URL = 'https://example-upstash.invalid';
+    process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN = 'test-upstash-token';
+    let capturedUrl = '';
+    let capturedAuthorization = '';
+    const originalFetch = global.fetch;
+    global.fetch = async (url, options) => {
+      capturedUrl = String(url);
+      capturedAuthorization = options && options.headers && options.headers.Authorization;
+      return { ok: true, json: async () => ({ result: [1, 99, 9999, 299] }) };
+    };
+    try {
+      const viaVercelNames = await reserveAICredits({
+        req: makeRequest('client_upstash_alias'),
+        clientId: 'client_upstash_alias',
+        action: 'chat',
+        credits: 1,
+      });
+      assert.strictEqual(viaVercelNames.ok, true, 'Vercel Upstash integration variables must be recognized');
+      assert.strictEqual(capturedUrl, 'https://example-upstash.invalid');
+      assert.strictEqual(capturedAuthorization, 'Bearer test-upstash-token');
+      await viaVercelNames.release();
+    } finally {
+      global.fetch = originalFetch;
+      delete process.env.UPSTASH_REDIS_REST_KV_REST_API_URL;
+      delete process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN;
+    }
+
     _resetMemoryForTests();
     process.env.AI_IP_DAILY_CREDITS = '20';
     const sharedIp = '198.51.100.40';
@@ -212,6 +247,10 @@ async function run() {
     _resetMemoryForTests();
     process.env.AI_GLOBAL_DAILY_CREDITS = '1000';
     process.env.VERCEL_ENV = 'production';
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.UPSTASH_REDIS_REST_KV_REST_API_URL;
+    delete process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN;
     const unavailable = await reserveAICredits({
       req: makeRequest('client_production'),
       clientId: 'client_production',
