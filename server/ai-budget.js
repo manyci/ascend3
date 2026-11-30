@@ -330,6 +330,12 @@ function getRequestPolicy(req, scope) {
     const action = hasPhoto ? scope + '-chat-photo' : scope + '-chat';
     return { action, credits, hasPhoto };
   }
+  if (path === '/autonomous' && scope === 'duo' && Array.isArray(body.messages) && body.messages.length >= 2) {
+    return { action: 'duo-autonomous', credits: 1, hasPhoto: false };
+  }
+  if (path === '/autonomous' && scope === 'trio' && Array.isArray(body.messages) && body.messages.length >= 2) {
+    return { action: 'trio-autonomous', credits: 1, hasPhoto: false };
+  }
   if (path === '/analyze' && body.explicitConsent === true && body.image) {
     return { action: 'photo-analysis', credits: 3, hasPhoto: true };
   }
