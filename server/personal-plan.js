@@ -8,6 +8,7 @@ const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { createAIBudgetMiddleware } = require('./ai-budget');
 const { untrustedPromptBlock } = require('./prompt-security');
 const {
   DEFAULT_GEMINI_MODEL,
@@ -876,6 +877,7 @@ function createPersonalPlanRouter(options = {}) {
   }
 
   router.use(express.json({ limit: '11mb' }));
+  router.use(createAIBudgetMiddleware('plan'));
 
   router.get('/health', (req, res) => {
     const cf = getCloudflareCredentials(options);
