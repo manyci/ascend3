@@ -105,19 +105,6 @@ window.LM = window.LM || {};
     return b;
   }
 
-  function syncBucketToServer(userId) {
-    if (typeof fetch !== 'function') return;
-    const uid = userId || getCurrentUserId();
-    const bucket = clone(getBucket(uid));
-    try {
-      fetch('/api/plan/state', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId: uid, state: bucket })
-      }).catch(() => {});
-    } catch (e) {}
-  }
-
   function normalizeMentors(list) {
     if (!Array.isArray(list)) return [];
     const set = new Set(list.filter(m => ALL_MENTORS.indexOf(m) >= 0));
@@ -460,7 +447,6 @@ window.LM = window.LM || {};
 
     if (completedCount > 0) {
       persist();
-      syncBucketToServer(uid);
       notify();
     }
     return completedCount;
@@ -638,7 +624,6 @@ window.LM = window.LM || {};
         proposal.approvedAt = Date.now();
         proposal.appliedPlanId = target.id;
         persist();
-        syncBucketToServer(uid);
         notify();
         return { ok: true, mode: 'updated', plan: clone(merged) };
       }
@@ -671,7 +656,6 @@ window.LM = window.LM || {};
       proposal.appliedPlanId = newPlan.id;
       prunePlans(bucket);
       persist();
-      syncBucketToServer(uid);
       notify();
       return { ok: true, mode: 'activated', plan: clone(newPlan) };
     },
@@ -686,7 +670,6 @@ window.LM = window.LM || {};
       p.pausedAt = dateKeyNow();
       if (bucket.activePlanId === planId) bucket.activePlanId = null;
       persist();
-      syncBucketToServer(uid);
       notify();
       return true;
     },
@@ -727,7 +710,6 @@ window.LM = window.LM || {};
       p.status = 'active';
       bucket.activePlanId = planId;
       persist();
-      syncBucketToServer(uid);
       notify();
       return true;
     },
@@ -741,7 +723,6 @@ window.LM = window.LM || {};
       p.status = 'cancelled';
       if (bucket.activePlanId === planId) bucket.activePlanId = null;
       persist();
-      syncBucketToServer(uid);
       notify();
       return true;
     },
@@ -804,7 +785,6 @@ window.LM = window.LM || {};
       }
 
       persist();
-      syncBucketToServer(uid);
       notify();
       return {
         ok: true,
