@@ -96,8 +96,8 @@ internal fun AscendScaffold(
                     NavigationBarItem(
                         selected = selectedTab == id,
                         onClick = { onSelectTab(id) },
-                        icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label, fontSize = 10.sp, maxLines = 1) },
+                        icon = { Icon(icon, contentDescription = localizedUiText(label)) },
+                        label = { Text(localizedUiText(label), fontSize = 10.sp, maxLines = 1) },
                         alwaysShowLabel = true
                     )
                 }
@@ -111,7 +111,7 @@ internal fun AscendScaffold(
                         .clickable { onNoticeDismiss() }.padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(notice, color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(localizedUiText(notice), color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Icon(Icons.Filled.Close, "Закрыть", tint = Muted, modifier = Modifier.size(16.dp))
                 }
             }
