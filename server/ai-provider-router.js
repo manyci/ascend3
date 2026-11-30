@@ -8,6 +8,8 @@
 
 'use strict';
 
+const { withPromptSecurityInstruction } = require('./prompt-security');
+
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_CLOUDFLARE_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const DEFAULT_JITTER_RATIO = 0.25;
@@ -892,6 +894,9 @@ function createAIProviderRouter(options = {}) {
     hasImage = false,
     clientSignal,
   }) {
+    const securedSystemInstruction = withPromptSecurityInstruction(systemInstruction);
+    const fallbackBaseInstruction = fallbackSystemInstruction !== undefined ? fallbackSystemInstruction : systemInstruction;
+    const securedFallbackSystemInstruction = withPromptSecurityInstruction(fallbackBaseInstruction);
     const cfConfigured = isCloudflareConfigured(options);
     const canEverFallback = Boolean(allowFallback && userConsent === true && !hasImage && cfConfigured);
 
@@ -904,7 +909,7 @@ function createAIProviderRouter(options = {}) {
       const primaryRes = await callPrimaryGemini({
         model,
         contents,
-        systemInstruction,
+        systemInstruction: securedSystemInstruction,
         responseSchema,
         validatorSpec,
         thinkingLevel,
@@ -1007,7 +1012,7 @@ function createAIProviderRouter(options = {}) {
 
     const cfSchema = fallbackResponseSchema !== undefined ? fallbackResponseSchema : responseSchema;
     const cfMessages = convertGeminiContentsToMessages({
-      systemInstruction: fallbackSystemInstruction !== undefined ? fallbackSystemInstruction : systemInstruction,
+      systemInstruction: securedFallbackSystemInstruction,
       contents: fallbackContents !== undefined ? fallbackContents : contents,
       responseSchema: cfSchema,
     });
