@@ -311,7 +311,7 @@ LM.Dict.en = {
   'profile.statGuides': 'Guides studied',
   'profile.statPhotos': 'Progress photos',
   'profile.statStarted': 'Started',
-  'profile.privacyNote': 'Core progress and progress photos are stored locally. Personal plans are synced with the ASCEND server, and AI requests are processed by external providers. See Privacy in Settings for details.',
+  'profile.privacyNote': 'Progress and photos are stored locally. Personal plans sync with ASCEND; AI requests are processed by external providers. Hashed browser/IP counters enforce AI limits. See Privacy in Settings for details.',
 
   'settings.title': 'Settings',
   'settings.appearance': 'Appearance',
@@ -377,7 +377,7 @@ LM.Dict.en = {
   'sheet.privacyMemoryClearText': 'The saved summary of your context will be removed from this device. Your chat message history will remain intact.',
   'sheet.privacyMemoryClearOk': 'Clear',
   'sheet.privacyMemoryCleared': 'Barrett memory cleared',
-  'sheet.privacyList': '• Core progress, settings, and progress photos are stored in the browser on this device.<br>• Personal plans and plan proposals are also sent to the ASCEND server for state synchronization. Erasing data on this device does not delete the server-side plan copy.<br>• Chat messages, conversation history, and context included with a request are processed by the ASCEND server and Google Gemini. Photos attached after separate consent are also sent through the ASCEND server to Gemini; ASCEND does not add the image files to in-app history or backups.<br>• When the backup provider is enabled, Cloudflare may receive supported text-only requests if Gemini is unavailable. Images are never sent to Cloudflare.<br>• No account or registration is required.',
+  'sheet.privacyList': '\'• Core progress, settings, and progress photos are stored in the browser on this device.<br>• Personal plans and plan proposals are also sent to the ASCEND server for state synchronization. Erasing data on this device does not delete the server-side plan copy.<br>• Chat messages, conversation history, and context included with a request are processed by the ASCEND server and Google Gemini. Photos attached after separate consent are also sent through the ASCEND server to Gemini; ASCEND does not add the image files to in-app history or backups.<br>• When the backup provider is enabled, Cloudflare may receive supported text-only requests if Gemini is unavailable. Images are never sent to Cloudflare.<br>• No account or registration is required.<br>• To prevent abuse, ASCEND tracks AI credits using hashed browser identifiers and IP addresses. Counters are stored in Upstash Redis and automatically expire (within 3 days); chat text and photos are not stored there.',
   'sheet.aboutVer': 'Version {ver}',
   'sheet.aboutDesc': 'A gamified companion for grooming, skincare, fitness and habits. Earn XP for real actions, never for how you look.',
   'sheet.aboutMed': 'Information in guides is educational and not medical advice. Talk to a doctor or dermatologist before starting treatments. If thoughts about your appearance cause distress, talk to a professional.',
