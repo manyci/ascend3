@@ -58,7 +58,9 @@ internal data class HistoryItem(
     val title: String,
     val type: String,
     val xp: Int,
-    val timestamp: Long
+    val timestamp: Long,
+    val date: String = "",
+    val ref: String = ""
 )
 
 internal data class ProgressPhoto(
@@ -94,6 +96,9 @@ internal data class AppSnapshot(
     val favorites: Set<String> = emptySet(),
     val history: List<HistoryItem> = emptyList(),
     val photos: List<ProgressPhoto> = emptyList(),
+    val streakLastDate: String? = null,
+    val dailyDate: String = "",
+    val dailyPerfectPaid: Boolean = false,
     val chatJson: String = "{}",
     val groupsJson: String = "{}",
     val planJson: String = "",
@@ -215,6 +220,9 @@ internal object AscendStore {
             nickname = this[NICKNAME] ?: "Ascender",
             streak = this[STREAK] ?: 0,
             bestStreak = this[BEST_STREAK] ?: 0,
+            streakLastDate = this[LAST_STREAK_DATE],
+            dailyDate = this[DAILY_DATE] ?: "",
+            dailyPerfectPaid = this[PERFECT_PAID] ?: false,
             statsTasks = this[STATS_TASKS] ?: 0,
             statsGuides = this[STATS_GUIDES] ?: 0,
             statsPerfect = this[STATS_PERFECT] ?: 0,
@@ -249,7 +257,9 @@ internal object AscendStore {
                 title = o.optString("title"),
                 type = o.optString("type"),
                 xp = o.optInt("xp"),
-                timestamp = o.optLong("timestamp")
+                timestamp = o.optLong("timestamp", o.optLong("ts")),
+                date = o.optString("date", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(o.optLong("timestamp", o.optLong("ts"))))),
+                ref = o.optString("ref")
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -457,6 +467,7 @@ internal object AscendStore {
             JSONObject()
                 .put("id", id + ":" + System.currentTimeMillis())
                 .put("ref", id)
+                .put("date", todayKey())
                 .put("title", title.take(160))
                 .put("type", type)
                 .put("xp", xp)
@@ -833,6 +844,137 @@ internal object AscendStore {
     suspend fun clearAll(context: Context) {
         ProgressPhotoFiles.clear(context)
         context.ascendDataStore.edit { it.clear() }
+    }
+
+    suspend fun restoreImportedData(
+        context: Context,
+        state: JSONObject,
+        photos: List<ProgressPhoto>,
+        plansBucket: JSONObject?,
+        nativeChats: JSONObject?,
+        nativeGroups: JSONObject?,
+        nativePlanJson: String?,
+        nativePlanDone: Set<String>,
+        nativePlanProposalJson: String?,
+        nativeSharedMemory: Boolean?
+    ) {
+        val daily = state.optJSONObject("daily") ?: JSONObject()
+        val dailyTasks = daily.optJSONArray("tasks") ?: JSONArray()
+        val dailyIds = JSONArray()
+        val dailyDone = mutableSetOf<String>()
+        for (i in 0 until dailyTasks.length()) {
+            val task = dailyTasks.optJSONObject(i) ?: continue
+            val id = task.optString("id")
+            if (id.isBlank()) continue
+            dailyIds.put(id)
+            if (task.optBoolean("done")) dailyDone.add(id)
+        }
+
+        val historySource = state.optJSONArray("history") ?: JSONArray()
+        val normalizedHistory = JSONArray()
+        for (i in 0 until historySource.length().coerceAtMost(5000)) {
+            val item = historySource.optJSONObject(i) ?: continue
+            val timestamp = item.optLong("ts", item.optLong("timestamp", 0L))
+            val date = item.optString("date").ifBlank {
+                SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(timestamp))
+            }
+            normalizedHistory.put(JSONObject()
+                .put("id", item.optString("id").ifBlank { "imported:$timestamp:$i" })
+                .put("ref", item.optString("ref"))
+                .put("date", date)
+                .put("title", item.optString("title").take(160))
+                .put("type", item.optString("type"))
+                .put("xp", item.optInt("xp"))
+                .put("timestamp", timestamp))
+        }
+
+        val studiedObject = state.optJSONObject("studied") ?: JSONObject()
+        val studied = mutableSetOf<String>()
+        val studiedKeys = studiedObject.keys()
+        while (studiedKeys.hasNext()) studied.add(studiedKeys.next())
+        val favoritesArray = state.optJSONArray("favorites") ?: JSONArray()
+        val favorites = (0 until favoritesArray.length()).mapNotNull { favoritesArray.optString(it).takeIf(String::isNotBlank) }.toSet()
+
+        val planBucket = plansBucket ?: JSONObject()
+        val planMap = planBucket.optJSONObject("plans") ?: JSONObject()
+        val preferredPlanId = planBucket.optString("activePlanId")
+        var importedPlan: JSONObject? = if (preferredPlanId.isNotBlank()) planMap.optJSONObject(preferredPlanId) else null
+        if (importedPlan == null) {
+            val keys = planMap.keys()
+            while (keys.hasNext() && importedPlan == null) {
+                val candidate = planMap.optJSONObject(keys.next()) ?: continue
+                if (candidate.optString("status") == "active" || candidate.optString("status") == "paused") importedPlan = candidate
+            }
+        }
+        if (importedPlan == null && !nativePlanJson.isNullOrBlank()) {
+            importedPlan = try { JSONObject(nativePlanJson) } catch (_: Exception) { null }
+        }
+        val planCompleted = nativePlanDone.toMutableSet()
+        if (planCompleted.isEmpty() && importedPlan != null) {
+            val days = importedPlan.optJSONArray("days") ?: JSONArray()
+            for (di in 0 until days.length()) {
+                val tasks = days.optJSONObject(di)?.optJSONArray("tasks") ?: continue
+                for (ti in 0 until tasks.length()) {
+                    val task = tasks.optJSONObject(ti) ?: continue
+                    if (task.optString("completionStatus") == "completed") task.optString("id").takeIf(String::isNotBlank)?.let(planCompleted::add)
+                }
+            }
+        }
+
+        val photoArray = JSONArray()
+        photos.forEach { photo ->
+            photoArray.put(JSONObject()
+                .put("id", photo.id)
+                .put("timestamp", photo.timestamp)
+                .put("label", photo.label)
+                .put("note", photo.note)
+                .put("fullName", photo.fullName)
+                .put("thumbName", photo.thumbName))
+        }
+
+        val profile = state.optJSONObject("profile") ?: JSONObject()
+        val streak = state.optJSONObject("streak") ?: JSONObject()
+        val stats = state.optJSONObject("stats") ?: JSONObject()
+        val settings = state.optJSONObject("settings") ?: JSONObject()
+        val appearance = settings.optJSONObject("appearance") ?: JSONObject()
+        val privacy = settings.optJSONObject("privacy") ?: JSONObject()
+        val incomingClientId: String? = context.ascendDataStore.data.map { it[CLIENT_ID] }.firstOrNull()
+
+        context.ascendDataStore.edit { p ->
+            p.clear()
+            p[XP] = state.optInt("xp", 0).coerceAtLeast(0)
+            p[NICKNAME] = profile.optString("nickname", "Ascender").take(32).ifBlank { "Ascender" }
+            p[STREAK] = streak.optInt("current", 0).coerceAtLeast(0)
+            p[BEST_STREAK] = streak.optInt("best", 0).coerceAtLeast(0)
+            streak.optString("lastDate").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }?.let { p[LAST_STREAK_DATE] = it }
+            p[STATS_TASKS] = stats.optInt("tasks", 0).coerceAtLeast(0)
+            p[STATS_GUIDES] = stats.optInt("guides", 0).coerceAtLeast(0)
+            p[STATS_PERFECT] = stats.optInt("perfect", 0).coerceAtLeast(0)
+            p[STATS_PHOTOS] = stats.optInt("photos", photos.size).coerceAtLeast(photos.size)
+            p[DAILY_DATE] = daily.optString("date").ifBlank { todayKey() }
+            p[DAILY_IDS] = dailyIds.toString()
+            p[DAILY_DONE] = dailyDone
+            p[PERFECT_PAID] = daily.optBoolean("perfectPaid", false)
+            p[STUDIED] = studied
+            p[FAVORITES] = favorites
+            p[HISTORY] = normalizedHistory.toString()
+            p[PHOTOS] = photoArray.toString()
+            p[CHATS] = nativeChats?.toString() ?: "{}"
+            p[GROUPS] = nativeGroups?.toString() ?: "{}"
+            p[PLAN] = importedPlan?.toString() ?: ""
+            p[PLAN_PROPOSAL] = nativePlanProposalJson ?: ""
+            p[PLAN_DONE] = planCompleted
+            val language = settings.optString("language", "ru")
+            p[LANGUAGE] = if (language == "en") "en" else "ru"
+            p[THEME] = if (appearance.optString("theme", "dark") == "light") "light" else "dark"
+            p[GRAIN] = appearance.optBoolean("grain", true)
+            p[REDUCE_MOTION] = appearance.optBoolean("reduceMotion", false)
+            p[BLUR_PHOTOS] = privacy.optBoolean("blurPhotos", true)
+            p[CF_FALLBACK] = privacy.optBoolean("cloudflareFallback", false)
+            p[SHARED_MEMORY] = nativeSharedMemory ?: true
+            p[CLIENT_ID] = incomingClientId?.takeIf(String::isNotBlank)
+                ?: ("asc_" + UUID.randomUUID().toString().replace("-", ""))
+        }
     }
 
     fun buildBackup(snapshot: AppSnapshot): String {
