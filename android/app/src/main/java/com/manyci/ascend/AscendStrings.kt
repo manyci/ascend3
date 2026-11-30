@@ -283,7 +283,16 @@ private val EN_UI_STRINGS = mapOf(
     "Сообщение уже недоступно в этой переписке." to "This message is no longer available in this conversation.",
     "Повторная отправка фото недоступна после закрытия чата. Прикрепи изображение заново." to "A photo cannot be resent after the chat is closed. Please attach it again.",
     "Напиши сообщение или прикрепи фотографию." to "Write a message or attach a photo.",
-    "Не удалось получить ответ" to "Could not get a reply"
+    "Не удалось получить ответ" to "Could not get a reply",
+    "Авто: выкл." to "Auto: off",
+    "Авто: редко" to "Auto: rare",
+    "Авто: обычно" to "Auto: normal",
+    "Авто: часто" to "Auto: frequent",
+    "Редко" to "Rare",
+    "Обычно" to "Normal",
+    "Часто" to "Frequent",
+    "Любое" to "Any",
+    "Любой" to "Any"
 )
 
 @Composable
@@ -301,7 +310,16 @@ internal fun localizedUiText(value: String): String {
     Regex("^(\\d+) сессий$").matchEntire(value)?.let { return "${it.groupValues[1]} sessions" }
     Regex("^Подход (\\d+) / (\\d+)$").matchEntire(value)?.let { return "Set ${it.groupValues[1]} / ${it.groupValues[2]}" }
     Regex("^(\\d+) мин$").matchEntire(value)?.let { return "${it.groupValues[1]} min" }
+    Regex("^Общее время (\\d+) мин · Выполнено раньше: (\\d+)$").matchEntire(value)?.let { return "Total time ${it.groupValues[1]} min · Completed before: ${it.groupValues[2]}" }
+    Regex("^Выполнено заданий: (\\d+)$").matchEntire(value)?.let { return "Tasks completed: ${it.groupValues[1]}" }
+    Regex("^День восстановления · (.*)$").matchEntire(value)?.let { return "Recovery day · ${it.groupValues[1]}" }
+    Regex("^(\\d+) дней$").matchEntire(value)?.let { return "${it.groupValues[1]} days" }
     if (value.startsWith("ДЕНЬ ")) return value.replaceFirst("ДЕНЬ ", "DAY ")
+    if (value.startsWith("ШАГ ")) return value.replaceFirst("ШАГ ", "STEP ")
+    if (value.startsWith("Рекорд: ")) return value.replaceFirst("Рекорд: ", "Best: ")
+    if (value.startsWith("Лучшая: ")) return value.replaceFirst("Лучшая: ", "Best: ")
+    if (value.startsWith("Достижения · ")) return value.replaceFirst("Достижения · ", "Achievements · ")
+    if (value.startsWith("Фото прогресса · ")) return value.replaceFirst("Фото прогресса · ", "Progress photos · ")
     if (value.startsWith("ЭФФЕКТИВНОСТЬ ")) return value.replaceFirst("ЭФФЕКТИВНОСТЬ ", "EFFECTIVENESS ")
     return value
 }

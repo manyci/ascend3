@@ -124,10 +124,10 @@ internal fun AscendScaffold(
 internal fun ScreenTitle(title: String, subtitle: String? = null, trailing: @Composable (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = MaterialTheme.colorScheme.onBackground, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+            Text(localizedUiText(title), color = MaterialTheme.colorScheme.onBackground, fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(3.dp))
-                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp)
+                Text(localizedUiText(subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp)
             }
         }
         trailing?.invoke()
@@ -150,25 +150,25 @@ internal fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier 
         onClick = onClick, modifier = modifier, enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = Ink, disabledContainerColor = Orange.copy(alpha = 0.35f))
-    ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+    ) { Text(localizedUiText(text), fontWeight = FontWeight.Bold, fontSize = 13.sp) }
 }
 
 @Composable
 internal fun OutlineAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     OutlinedButton(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Line)) {
-        Text(text, fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground)
+        Text(localizedUiText(text), fontSize = 12.sp, color = MaterialTheme.colorScheme.onBackground)
     }
 }
 
 @Composable
 internal fun SectionLabel(text: String) {
-    Text(text.uppercase(Locale.getDefault()), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+    Text(localizedUiText(text).uppercase(Locale.getDefault()), color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
 }
 
 @Composable
 internal fun EmptyScreen(message: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(message, color = Paper, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(localizedUiText(message), color = Paper, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(14.dp))
         OutlineAction(localizedUiText("Назад"), onBack)
     }
@@ -495,9 +495,9 @@ internal fun GuideDetailScreen(
 @Composable
 private fun GuideInfoCard(title: String, body: String, warning: Boolean = false) {
     Panel {
-        Text(title, color = if (warning) Color(0xFFF87171) else Orange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(localizedUiText(title), color = if (warning) Color(0xFFF87171) else Orange, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text(body.ifBlank { "Информация пока не добавлена." }, color = Paper, fontSize = 12.sp, lineHeight = 18.sp)
+        Text(localizedUiText(body.ifBlank { "Информация пока не добавлена." }), color = Paper, fontSize = 12.sp, lineHeight = 18.sp)
     }
 }
 

@@ -133,7 +133,7 @@ internal fun ProgressScreen(
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
     Panel(modifier) {
-        Text(label, color = Muted, fontSize = 9.sp, letterSpacing = 0.6.sp)
+        Text(localizedUiText(label), color = Muted, fontSize = 9.sp, letterSpacing = 0.6.sp)
         Spacer(Modifier.height(5.dp))
         Text(value, color = Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
@@ -222,7 +222,7 @@ internal fun ProfileScreen(
 @Composable
 private fun SettingRow(title: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = Paper, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Text(localizedUiText(title), color = Paper, fontSize = 12.sp, modifier = Modifier.weight(1f))
         Text(localizedUiText("Открыть  ›"), color = Orange, fontSize = 11.sp)
     }
 }
@@ -239,7 +239,7 @@ private fun MentorSettingSlider(
     LaunchedEffect(value) { sliderValue = value.toFloat() }
     Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Paper, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(localizedUiText(label), color = Paper, fontSize = 11.sp, modifier = Modifier.weight(1f))
             Text("${sliderValue.toInt()} / 100", color = Muted, fontSize = 10.sp)
         }
         Slider(
@@ -415,8 +415,8 @@ internal fun SettingsScreen(
 private fun ToggleSetting(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Paper, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+            Text(localizedUiText(title), color = Paper, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(localizedUiText(subtitle), color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
