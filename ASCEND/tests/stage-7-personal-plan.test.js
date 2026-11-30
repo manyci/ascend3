@@ -15,6 +15,7 @@ const {
   mergeActivePlanRevision,
   createPersonalPlanRouter,
 } = require('../../server/personal-plan');
+const { readProviderRouterConfig } = require('../../server/ai-provider-router');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -354,6 +355,16 @@ async function run() {
   // 2. VALID_GUIDE_IDS matches JS GUIDES exactly (all 37 built-in guides)
   await check('Backend VALID_GUIDE_IDS matches built-in LM.GUIDES count (37)', () => {
     assert.strictEqual(VALID_GUIDE_IDS.size, 37);
+  });
+
+  await check('Personal-plan timeout override is not truncated by the shared provider router', () => {
+    const cfg = readProviderRouterConfig({
+      timeoutMs: 55000,
+      primaryFallbackTimeoutMs: 35000,
+      cloudflareTimeoutMs: 20000,
+    });
+    assert.strictEqual(cfg.timeoutMs, 55000);
+    assert.strictEqual(cfg.primaryFallbackTimeoutMs, 35000);
   });
 
   // 3. Backend validateAndNormalizePlan strict isolation & non-uniform & safe linkedExerciseId
