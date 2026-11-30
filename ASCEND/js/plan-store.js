@@ -379,6 +379,93 @@ window.LM = window.LM || {};
       .forEach(k => delete bucket.plans[k]);
   }
 
+
+  function calculatePlanStats(plan, refDateKey) {
+    const totalDays = Math.max(1, Number(plan && plan.durationDays) || 30);
+    if (!plan || !Array.isArray(plan.days)) {
+      return {
+        currentDayNumber: 1, totalDays, startDate: '', endDate: '',
+        completedDays: 0, remainingDays: totalDays,
+        completedTasks: 0, totalTasks: 0, overallPct: 0
+      };
+    }
+
+    const curNum = plan.status === 'completed'
+      ? totalDays
+      : computeDayNumber(plan, refDateKey);
+    let completedDays = 0;
+    let completedTasks = 0;
+    let totalTasks = 0;
+    plan.days.forEach(day => {
+      const tasks = Array.isArray(day.tasks) ? day.tasks : [];
+      totalTasks += tasks.length;
+      const doneN = tasks.filter(task => task.completionStatus === 'completed').length;
+      completedTasks += doneN;
+      if (day.completionStatus === 'completed' || (tasks.length > 0 && doneN === tasks.length)) {
+        completedDays += 1;
+      }
+    });
+    const overallPct = totalTasks > 0
+      ? Math.round((completedTasks / totalTasks) * 100)
+      : Math.round((completedDays / totalDays) * 100);
+
+    return {
+      currentDayNumber: curNum,
+      totalDays,
+      startDate: plan.startDate || '',
+      endDate: plan.startDate ? addDays(plan.startDate, totalDays - 1) : '',
+      completedDays,
+      remainingDays: plan.status === 'completed' ? 0 : Math.max(0, totalDays - curNum + 1),
+      completedTasks,
+      totalTasks,
+      overallPct: Math.max(0, Math.min(100, overallPct))
+    };
+  }
+
+  function refreshExpiredPlans(userId, refDateKey) {
+    const uid = userId || getCurrentUserId();
+    const today = refDateKey || dateKeyNow();
+    const bucket = getBucket(uid);
+    let completedCount = 0;
+
+    Object.values(bucket.plans || {}).forEach(plan => {
+      if (!plan || plan.status !== 'active' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(plan.startDate || ''))) return;
+      const durationDays = Math.max(1, Number(plan.durationDays) || 30);
+      const elapsedDays = diffDays(plan.startDate, today) + 1;
+      // The final calendar day remains usable until it ends. Complete on the next local date.
+      if (!Number.isFinite(elapsedDays) || elapsedDays <= durationDays) return;
+
+      (plan.days || []).forEach(day => {
+        const tasks = Array.isArray(day.tasks) ? day.tasks : [];
+        // A scheduled recovery day is intentional completion, not a missed task.
+        if (day.isRecovery && tasks.length === 0) day.completionStatus = 'completed';
+        else recomputeDayState(day);
+      });
+
+      const stats = calculatePlanStats(plan, today);
+      plan.status = 'completed';
+      plan.completedAt = Date.now();
+      plan.completedDate = addDays(plan.startDate, durationDays - 1);
+      plan.completionReason = 'duration_elapsed';
+      plan.completionSummary = {
+        completedDays: stats.completedDays,
+        totalDays: stats.totalDays,
+        completedTasks: stats.completedTasks,
+        totalTasks: stats.totalTasks,
+        overallPct: stats.overallPct
+      };
+      if (bucket.activePlanId === plan.id) bucket.activePlanId = null;
+      completedCount += 1;
+    });
+
+    if (completedCount > 0) {
+      persist();
+      syncBucketToServer(uid);
+      notify();
+    }
+    return completedCount;
+  }
+
   LM.PlanStore = {
     getCurrentUserId,
 
@@ -397,7 +484,12 @@ window.LM = window.LM || {};
     reload() {
       cache = null;
       ensureStore();
+      this.refreshLifecycle();
       notify();
+    },
+
+    refreshLifecycle(refDateKey, userId) {
+      return refreshExpiredPlans(userId, refDateKey);
     },
 
     saveProposal(input) {
@@ -460,6 +552,7 @@ window.LM = window.LM || {};
     },
 
     getActivePlan(userId, refDateKey) {
+      refreshExpiredPlans(userId, refDateKey);
       const bucket = getBucket(userId);
       if (!bucket.activePlanId) return null;
       const p = bucket.plans[bucket.activePlanId];
@@ -470,6 +563,7 @@ window.LM = window.LM || {};
     },
 
     getLatestPlan(userId, refDateKey) {
+      refreshExpiredPlans(userId, refDateKey);
       const active = this.getActivePlan(userId, refDateKey);
       if (active) return active;
       const bucket = getBucket(userId);
@@ -483,6 +577,7 @@ window.LM = window.LM || {};
     },
 
     getPlanById(planId, userId, refDateKey) {
+      refreshExpiredPlans(userId, refDateKey);
       const bucket = getBucket(userId);
       const p = bucket.plans[planId];
       if (!p) return null;
@@ -586,6 +681,7 @@ window.LM = window.LM || {};
       const p = bucket.plans[planId];
       if (!p || p.status !== 'active') return false;
       p.status = 'paused';
+      p.pausedAt = dateKeyNow();
       if (bucket.activePlanId === planId) bucket.activePlanId = null;
       persist();
       syncBucketToServer(uid);
@@ -639,51 +735,12 @@ window.LM = window.LM || {};
     },
 
     getPlanStats(plan, refDateKey) {
-      if (!plan || !Array.isArray(plan.days)) {
-        return {
-          currentDayNumber: 1,
-          totalDays: 30,
-          startDate: '',
-          endDate: '',
-          completedDays: 0,
-          remainingDays: 30,
-          completedTasks: 0,
-          totalTasks: 0,
-          overallPct: 0
-        };
-      }
-      const curNum = computeDayNumber(plan, refDateKey);
-      let completedDays = 0;
-      let completedTasks = 0;
-      let totalTasks = 0;
-      plan.days.forEach(d => {
-        const ts = Array.isArray(d.tasks) ? d.tasks : [];
-        totalTasks += ts.length;
-        const doneN = ts.filter(t => t.completionStatus === 'completed').length;
-        completedTasks += doneN;
-        if (d.completionStatus === 'completed' || (ts.length > 0 && doneN === ts.length)) {
-          completedDays += 1;
-        }
-      });
-      const overallPct = totalTasks > 0
-        ? Math.round((completedTasks / totalTasks) * 100)
-        : Math.round((completedDays / 30) * 100);
-      return {
-        currentDayNumber: curNum,
-        totalDays: plan.durationDays || 30,
-        startDate: plan.startDate || '',
-        endDate: plan.startDate ? addDays(plan.startDate, (plan.durationDays || 30) - 1) : '',
-        completedDays: completedDays,
-        remainingDays: Math.max(0, (plan.durationDays || 30) - curNum + 1),
-        completedTasks: completedTasks,
-        totalTasks: totalTasks,
-        overallPct: Math.max(0, Math.min(100, overallPct))
-      };
+      return calculatePlanStats(plan, refDateKey);
     },
-
     toggleTask(planId, dayNumber, taskId, opts) {
       opts = opts || {};
       const uid = opts.userId || getCurrentUserId();
+      refreshExpiredPlans(uid, opts.refDateKey);
       const bucket = getBucket(uid);
       const plan = bucket.plans[planId];
       if (!plan || plan.status !== 'active') return { ok: false, reason: 'inactive' };
@@ -745,6 +802,7 @@ window.LM = window.LM || {};
     },
 
     exportUserData(userId) {
+      refreshExpiredPlans(userId);
       return clone(getBucket(userId));
     },
 
