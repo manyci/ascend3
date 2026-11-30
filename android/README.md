@@ -10,14 +10,17 @@ The native client is being ported against the ASCEND R10 web application and use
 
 - Native Compose navigation for Home, Guides, Chat, Progress, and Profile.
 - R10 content catalog bundled locally: 37 guides, 18 habit tasks, and 7 guide categories.
-- Local device storage for XP, daily check-offs, studied guides, favorites, streaks, chat histories, custom mentor groups, and the 30-day personal plan.
+- Local device storage for XP, daily check-offs, studied guides, favorites, streaks, achievement unlocks, chat histories, custom mentor groups, resumable practice sessions, and the 30-day personal plan.
 - Barrett, Chico, Sean, Duo, Trio, and custom mentor groups use the existing server chat endpoints.
+- Chat message editing, answer regeneration, retry, partial Duo/Trio recovery, and configurable autonomous group continuation.
 - Photo attachment picker with explicit consent before transmitting an image to an AI provider.
 - Progress photo archive with before/after comparison, private blur mode, and backup import/export including images.
 - R10's 16 achievements, locally persisted and restored through backups.
-- Native 30-day plan generation and revision using the existing plan API.
-- Native guide detail and guided practice step timer.
-- Theme, language, privacy toggles, local data erase, and JSON backup export.
+- Native 30-day plan generation and revision using the existing plan API, including active plan merge behavior.
+- All 37 R10 practice routines and 106 steps, with repetitions/sets, timers, phase selection, animated native movement diagrams, session stats, and resumable progress.
+- Progress photo archive with before/after comparison, private blur mode, and backup import/export including images.
+- Daily Android reminders at a user-selected local time, skipped when all daily tasks are complete and restored after reboot.
+- Theme, language, privacy toggles, local data erase, and JSON backup export/import.
 
 ## Build
 
@@ -35,4 +38,4 @@ Plan state, chat history, profile, and progress are stored locally on the device
 
 ## Migration status
 
-The native app is an incremental port. Browser-only features that have not yet been reimplemented natively must not be described as complete. Remaining parity work includes advanced guided demos/animations, notification scheduling, and full chat actions such as edit/regenerate/retry, partial-success recovery, and autonomous group turns. These must be completed and tested before calling the native migration feature-complete.
+The native app is an incremental port. Browser-only features that have not yet been reimplemented natively must not be described as complete. Remaining parity work includes matching the website's full-fidelity SVG/anatomical demo engine and completing end-to-end testing on physical Android devices across notification permission, alarm/reboot behavior, chat interruption, backup restoration, and plan lifecycle. The native migration remains an open draft and is not feature-complete until those checks pass.
