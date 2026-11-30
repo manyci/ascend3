@@ -109,6 +109,66 @@ private fun AscendApp() {
         }
     }
 
+
+    suspend fun performChatSend(
+        text: String,
+        image: ImagePayload? = null,
+        existingMessage: ChatMessage? = null
+    ) {
+        if (chatSending) return
+        val allMessages = AscendStore.readChatMessages(snapshot.chatJson, selectedThreadId)
+        val targetIndex = existingMessage?.let { target -> allMessages.indexOfFirst { it.id == target.id } } ?: -1
+        if (existingMessage != null && targetIndex < 0) {
+            notice = "Сообщение уже недоступно в этой переписке."
+            return
+        }
+        if (existingMessage?.hasAttachment == true) {
+            notice = "Повторная отправка фото недоступна после закрытия чата. Прикрепи изображение заново."
+            return
+        }
+        val cleanText = text.trim().take(1500)
+        if (cleanText.isEmpty() && image == null) {
+            notice = "Напиши сообщение или прикрепи фотографию."
+            return
+        }
+        val history = if (existingMessage == null) allMessages else allMessages.take(targetIndex)
+        chatSending = true
+        try {
+            val client = snapshot.clientId.ifBlank { AscendStore.ensureClientId(context) }
+            val result = AscendApi.sendChat(
+                context = context,
+                clientId = client,
+                language = snapshot.language,
+                nickname = snapshot.nickname,
+                threadId = selectedThreadId,
+                mentors = selectedThreadMentors,
+                history = history,
+                text = cleanText,
+                image = image,
+                allowCloudflareFallback = snapshot.cloudflareFallback,
+                sharedMemory = snapshot.sharedMemory,
+                groupName = selectedThreadName,
+                activePlans = org.json.JSONArray().apply {
+                    snapshot.dailyTasks.take(6).forEach { task ->
+                        put(org.json.JSONObject()
+                            .put("id", task.id.take(40))
+                            .put("title", task.title.take(100))
+                            .put("category", task.category.take(32))
+                            .put("progressText", if (task.done) "done" else "pending"))
+                    }
+                },
+                existingMessageId = existingMessage?.id
+            )
+            val error = result.exceptionOrNull()
+            if (error != null) {
+                AscendStore.markChatError(context, selectedThreadId, error.message ?: "Не удалось получить ответ")
+                notice = error.message ?: "Не удалось получить ответ"
+            }
+        } finally {
+            chatSending = false
+        }
+    }
+
     BackHandler(enabled = route !in setOf("home", "guides", "chat", "progress", "profile")) {
         goBack()
     }
@@ -189,43 +249,18 @@ private fun AscendApp() {
                 onBack = { route = "chat" },
                 onOpenPlan = { route = "plan" },
                 sending = chatSending,
-                onSend = { text, image ->
+                onSend = { text, image -> scope.launch { performChatSend(text, image) } },
+                onRetry = { message -> scope.launch { performChatSend(message.text, existingMessage = message) } },
+                onEdit = { message, text -> scope.launch { performChatSend(text, existingMessage = message) } },
+                onRegenerate = { assistant ->
                     scope.launch {
-                        chatSending = true
-                        try {
-                            val client = snapshot.clientId.ifBlank { AscendStore.ensureClientId(context) }
-                            val history = AscendStore.readChatMessages(snapshot.chatJson, selectedThreadId)
-                            val result = AscendApi.sendChat(
-                                context = context,
-                                clientId = client,
-                                language = snapshot.language,
-                                nickname = snapshot.nickname,
-                                threadId = selectedThreadId,
-                                mentors = selectedThreadMentors,
-                                history = history,
-                                text = text,
-                                image = image,
-                                allowCloudflareFallback = snapshot.cloudflareFallback,
-                                sharedMemory = snapshot.sharedMemory,
-                                groupName = selectedThreadName,
-                                activePlans = org.json.JSONArray().apply {
-                                    snapshot.dailyTasks.take(6).forEach { task ->
-                                        put(org.json.JSONObject()
-                                            .put("id", task.id.take(40))
-                                            .put("title", task.title.take(100))
-                                            .put("category", task.category.take(32))
-                                            .put("progressText", if (task.done) "done" else "pending"))
-                                    }
-                                }
-                            )
-                            val error = result.exceptionOrNull()
-                            if (error != null) {
-                                AscendStore.markChatError(context, selectedThreadId, error.message ?: "Не удалось получить ответ")
-                                notice = error.message ?: "Не удалось получить ответ"
-                            }
-                        } finally {
-                            chatSending = false
-                        }
+                        val messages = AscendStore.readChatMessages(snapshot.chatJson, selectedThreadId)
+                        val assistantIndex = messages.indexOfFirst { it.id == assistant.id }
+                        val userMessage = if (assistantIndex > 0) {
+                            messages.take(assistantIndex).lastOrNull { it.role == "user" }
+                        } else null
+                        if (userMessage == null) notice = "Не найден исходный запрос для перегенерации."
+                        else performChatSend(userMessage.text, existingMessage = userMessage)
                     }
                 }
             )

@@ -192,7 +192,10 @@ internal fun ChatThreadScreen(
     onBack: () -> Unit,
     onOpenPlan: () -> Unit,
     onSend: (String, ImagePayload?) -> Unit,
-    sending: Boolean = false
+    sending: Boolean = false,
+    onRetry: (ChatMessage) -> Unit = {},
+    onEdit: (ChatMessage, String) -> Unit = { _, _ -> },
+    onRegenerate: (ChatMessage) -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var input by rememberSaveable(threadId) { mutableStateOf("") }
@@ -203,6 +206,9 @@ internal fun ChatThreadScreen(
         consent = false
     }
     val messages = remember(snapshot.chatJson, threadId) { AscendStore.readChatMessages(snapshot.chatJson, threadId) }
+    var editingMessageId by rememberSaveable(threadId) { mutableStateOf("") }
+    var editDraft by rememberSaveable(threadId) { mutableStateOf("") }
+    val editingMessage = messages.firstOrNull { it.id == editingMessageId && it.role == "user" }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -255,7 +261,47 @@ internal fun ChatThreadScreen(
                             Spacer(Modifier.height(4.dp))
                         }
                         Text(message.text.ifBlank { "Фото прикреплено" }, color = Paper, fontSize = 13.sp, lineHeight = 19.sp)
-                        if (message.status == "error") Text("Не удалось отправить. Проверь подключение и повтори.", color = Color(0xFFF87171), fontSize = 10.sp)
+                        if (message.status == "error") {
+                            Text(message.error ?: "Не удалось отправить. Проверь подключение и повтори.", color = Color(0xFFF87171), fontSize = 10.sp)
+                        }
+                        if (user || message.followUps.isNotEmpty() || message.role == "assistant") {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = if (user) Arrangement.End else Arrangement.Start
+                            ) {
+                                if (user) {
+                                    TextButton(
+                                        onClick = {
+                                            editingMessageId = message.id
+                                            editDraft = message.text
+                                        },
+                                        enabled = !sending && message.status != "sending"
+                                    ) { Text("Изменить", fontSize = 10.sp, color = Muted) }
+                                    if (message.status == "error") {
+                                        TextButton(onClick = { onRetry(message) }, enabled = !sending) {
+                                            Text("Повторить", fontSize = 10.sp, color = Orange)
+                                        }
+                                    }
+                                } else {
+                                    if (message.status == "sent") {
+                                        TextButton(onClick = { onRegenerate(message) }, enabled = !sending) {
+                                            Text("Перегенерировать", fontSize = 10.sp, color = Muted)
+                                        }
+                                    }
+                                }
+                            }
+                            if (!user && message.followUps.isNotEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    message.followUps.take(3).forEach { followUp ->
+                                        AssistChip(
+                                            onClick = { input = followUp },
+                                            label = { Text(followUp, fontSize = 10.sp) },
+                                            enabled = !sending
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -300,6 +346,33 @@ internal fun ChatThreadScreen(
                 enabled = !sending && (input.isNotBlank() || selectedImage != null)
             ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = Orange) }
         }
+    }
+    if (editingMessage != null) {
+        AlertDialog(
+            onDismissRequest = { editingMessageId = "" },
+            title = { Text("Изменить сообщение") },
+            text = {
+                OutlinedTextField(
+                    value = editDraft,
+                    onValueChange = { editDraft = it.take(1500) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 6
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEdit(editingMessage, editDraft)
+                        editingMessageId = ""
+                    },
+                    enabled = editDraft.trim().isNotEmpty() && !sending
+                ) { Text("Изменить и отправить", color = Orange) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingMessageId = "" }) { Text("Отмена") }
+            }
+        )
     }
 }
 

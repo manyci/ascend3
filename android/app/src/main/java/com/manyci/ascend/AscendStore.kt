@@ -80,7 +80,12 @@ internal data class ChatMessage(
     val sender: String,
     val timestamp: Long,
     val status: String = "sent",
-    val hasAttachment: Boolean = false
+    val hasAttachment: Boolean = false,
+    val replyToId: String? = null,
+    val followUps: List<String> = emptyList(),
+    val emotion: String = "neutral",
+    val error: String? = null,
+    val autonomous: Boolean = false
 )
 
 internal data class AppSnapshot(
@@ -704,7 +709,14 @@ internal object AscendStore {
                 sender = o.optString("sender", threadId),
                 timestamp = o.optLong("timestamp"),
                 status = o.optString("status", "sent"),
-                hasAttachment = o.optBoolean("hasAttachment", false)
+                hasAttachment = o.optBoolean("hasAttachment", false),
+                replyToId = if (o.isNull("replyToId")) null else o.optString("replyToId").takeIf(String::isNotBlank),
+                followUps = o.optJSONArray("followUps")?.let { values ->
+                    (0 until values.length()).map { values.optString(it) }.filter(String::isNotBlank).take(3)
+                } ?: emptyList(),
+                emotion = o.optString("emotion", "neutral"),
+                error = if (o.isNull("error")) null else o.optString("error").takeIf(String::isNotBlank),
+                autonomous = o.optBoolean("autonomous", false)
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -723,6 +735,11 @@ internal object AscendStore {
                         .put("timestamp", m.timestamp)
                         .put("status", m.status)
                         .put("hasAttachment", m.hasAttachment)
+                        .put("replyToId", m.replyToId ?: JSONObject.NULL)
+                        .put("followUps", JSONArray(m.followUps.take(3)))
+                        .put("emotion", m.emotion.take(24))
+                        .put("error", m.error?.take(400) ?: JSONObject.NULL)
+                        .put("autonomous", m.autonomous)
                 )
             }
             root.put(threadId, arr)

@@ -34,7 +34,9 @@ internal object AscendApi {
         allowCloudflareFallback: Boolean = false,
         sharedMemory: Boolean = true,
         groupName: String? = null,
-        activePlans: JSONArray = JSONArray()
+        activePlans: JSONArray = JSONArray(),
+        existingMessageId: String? = null,
+        retryTargets: List<String>? = null
     ): Result<List<ChatMessage>> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanText = text.trim().take(1500)
@@ -42,7 +44,8 @@ internal object AscendApi {
             require(mentors.isNotEmpty() && mentors.all { it in setOf("barrett", "chico", "sean") }) {
                 "Выбери действующих AI-наставников."
             }
-            val localId = "msg_" + UUID.randomUUID().toString().replace("-", "")
+            val localId = existingMessageId?.takeIf(String::isNotBlank)
+                ?: ("msg_" + UUID.randomUUID().toString().replace("-", ""))
             if (image != null) {
                 require(image.sizeBytes in 1..3_000_000) { "Размер изображения превышает лимит ASCEND." }
                 require(image.mimeType in setOf("image/jpeg", "image/png", "image/webp")) { "Формат изображения не поддерживается." }
@@ -73,7 +76,10 @@ internal object AscendApi {
                         .put("poise", 80).put("humor", 60).put("styleFocus", 85).put("detail", 65))
                 }
             } else {
-                request.put("routingMode", "auto")
+                request.put("routingMode", if (retryTargets.isNullOrEmpty()) "auto" else "retry")
+                if (!retryTargets.isNullOrEmpty()) {
+                    request.put("targets", JSONArray(retryTargets))
+                }
                 if (threadId.startsWith("grp_")) {
                     val targets = JSONArray()
                     mentors.forEach { targets.put(it) }
@@ -103,13 +109,17 @@ internal object AscendApi {
                 require(reply.isNotBlank()) { "Сервер не вернул ответ наставника." }
                 listOf(ChatMessage(
                     "msg_" + UUID.randomUUID().toString().take(12),
-                    "assistant", reply, mentors.first(), System.currentTimeMillis()
+                    "assistant", reply, mentors.first(), System.currentTimeMillis(),
+                    replyToId = localId,
+                    followUps = (data.optJSONArray("followUps")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()).take(3),
+                    emotion = data.optString("emotion", "neutral")
                 ))
             } else {
                 parseGroupReplies(data.opt("replies") ?: data.opt("results"), mentors)
             }
             require(replies.isNotEmpty()) { "Сервер не вернул ответы наставников." }
-            val finalMessages = pending.map { if (it.id == localId) it.copy(status = "sent") else it } + replies
+            val finalMessages = pending.map { if (it.id == localId) it.copy(status = "sent", error = null) else it } +
+                replies.map { it.copy(replyToId = localId) }
             AscendStore.saveChatMessages(context, threadId, finalMessages)
             replies
         }
@@ -164,7 +174,11 @@ internal object AscendApi {
             if (reply.isNotBlank()) {
                 output.add(ChatMessage(
                     "msg_" + UUID.randomUUID().toString().take(12),
-                    "assistant", reply, sender.ifBlank { mentors.first() }, System.currentTimeMillis()
+                    "assistant", reply, sender.ifBlank { mentors.first() }, System.currentTimeMillis(),
+                    replyToId = row.optString("replyToId").takeIf(String::isNotBlank),
+                    followUps = (row.optJSONArray("followUps")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()).take(3),
+                    emotion = row.optString("emotion", "neutral"),
+                    autonomous = row.optBoolean("autonomous", false)
                 ))
             }
         }
