@@ -183,6 +183,80 @@ private fun levelProgress(xp: Int): LevelProgress {
     return LevelProgress(level, into, need, ((into.toDouble() / need) * 100).toInt().coerceIn(0, 100))
 }
 
+internal data class ProgressionDisplay(
+    val level: Int,
+    val primaryLabel: String,
+    val subLabel: String,
+    val into: Int,
+    val need: Int,
+    val percent: Int,
+    val nextLabel: String,
+    val looksmaxxing: Boolean
+)
+
+internal fun progressionDisplay(xp: Int, mode: String): ProgressionDisplay {
+    val safeXp = xp.coerceAtLeast(0)
+    val level = levelProgress(safeXp)
+    if (mode != "looksmaxxing") {
+        return ProgressionDisplay(
+            level = level.level,
+            primaryLabel = "УРОВЕНЬ ${level.level}",
+            subLabel = "до следующего уровня",
+            into = level.into,
+            need = level.need,
+            percent = level.percent,
+            nextLabel = "уровня ${level.level + 1}",
+            looksmaxxing = false
+        )
+    }
+    data class Tier(val label: String, val minLevel: Int, val maxLevel: Int?)
+    val tiers = listOf(
+        Tier("SUB 3", 1, 7),
+        Tier("SUB 5", 8, 12),
+        Tier("LTN", 13, 17),
+        Tier("MTN", 18, 22),
+        Tier("HTN", 23, 27),
+        Tier("CHADLITE", 28, 32),
+        Tier("CHAD", 33, null)
+    )
+    fun xpAt(targetLevel: Int): Int {
+        val n = targetLevel - 1
+        return (100.0 * n + 12.5 * n * (n - 1)).toInt()
+    }
+    val tierIndex = tiers.indexOfFirst { tier ->
+        level.level >= tier.minLevel && (tier.maxLevel == null || level.level <= tier.maxLevel)
+    }.let { if (it >= 0) it else 0 }
+    val tier = tiers[tierIndex]
+    val nextTier = tiers.getOrNull(tierIndex + 1)
+    if (nextTier == null) {
+        return ProgressionDisplay(
+            level = level.level,
+            primaryLabel = tier.label,
+            subLabel = "УРОВЕНЬ ${level.level}",
+            into = level.into,
+            need = level.need,
+            percent = level.percent,
+            nextLabel = "уровня ${level.level + 1}",
+            looksmaxxing = true
+        )
+    }
+    val baseXp = xpAt(tier.minLevel)
+    val nextXp = xpAt(nextTier.minLevel)
+    val needed = (nextXp - baseXp).coerceAtLeast(1)
+    val into = (safeXp - baseXp).coerceAtLeast(0)
+    val percent = kotlin.math.round(into.toDouble() / needed.toDouble() * 100.0).toInt().coerceIn(0, 100)
+    return ProgressionDisplay(
+        level = level.level,
+        primaryLabel = tier.label,
+        subLabel = "УРОВЕНЬ ${level.level}",
+        into = into,
+        need = needed,
+        percent = percent,
+        nextLabel = nextTier.label,
+        looksmaxxing = true
+    )
+}
+
 @Composable
 internal fun HomeScreen(
     snapshot: AppSnapshot,
@@ -198,7 +272,7 @@ internal fun HomeScreen(
         hour < 18 -> "Добрый день"
         else -> "Добрый вечер"
     }
-    val level = levelProgress(snapshot.xp)
+    val level = progressionDisplay(snapshot.xp, snapshot.progressionMode)
     val plan = try { JSONObject(snapshot.planJson).takeIf { it.length() > 0 } } catch (_: Exception) { null }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -226,9 +300,10 @@ internal fun HomeScreen(
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("УРОВЕНЬ " + level.level, color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(level.primaryLabel, color = Orange, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        if (level.looksmaxxing) Text(level.subLabel, color = Muted, fontSize = 9.sp)
                         Text(snapshot.xp.toString() + " XP", color = Paper, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                        Text(level.into.toString() + " / " + level.need + " XP до следующего уровня", color = Muted, fontSize = 11.sp)
+                        Text(level.into.toString() + " / " + level.need + " XP до " + level.nextLabel, color = Muted, fontSize = 11.sp)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text("СЕРИЯ", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)

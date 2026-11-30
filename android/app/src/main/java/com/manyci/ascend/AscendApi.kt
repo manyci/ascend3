@@ -37,7 +37,8 @@ internal object AscendApi {
         activePlans: JSONArray = JSONArray(),
         existingMessageId: String? = null,
         retryTargets: List<String>? = null,
-        preservedReplies: List<ChatMessage> = emptyList()
+        preservedReplies: List<ChatMessage> = emptyList(),
+        cultureMode: String = "standard"
     ): Result<List<ChatMessage>> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanText = text.trim().take(1500)
@@ -62,7 +63,7 @@ internal object AscendApi {
                 .put("profile", JSONObject().put("nickname", nickname.take(32)))
                 .put("messages", historyForApi(history, threadId))
                 .put("activePlans", activePlans)
-                .put("cultureMode", "standard")
+                .put("cultureMode", if (cultureMode == "looksmaxxing") "looksmaxxing" else "standard")
 
             if (mentors.size == 1) {
                 val mentor = mentors.first()
@@ -86,6 +87,16 @@ internal object AscendApi {
                     mentors.forEach { targets.put(it) }
                     request.put("allowedTargets", targets)
                     if (!groupName.isNullOrBlank()) request.put("groupName", groupName.take(48))
+                }
+                mentors.forEach { mentor ->
+                    when (mentor) {
+                        "barrett" -> request.put("barrettSettings", JSONObject()
+                            .put("directness", 75).put("humor", 55).put("detail", 65).put("strictness", 70))
+                        "chico" -> request.put("chicoSettings", JSONObject()
+                            .put("sociability", 80).put("humor", 75).put("creativity", 80).put("detail", 60))
+                        "sean" -> request.put("seanSettings", JSONObject()
+                            .put("poise", 80).put("humor", 60).put("styleFocus", 85).put("detail", 65))
+                    }
                 }
             }
 
@@ -219,7 +230,8 @@ internal object AscendApi {
         history: List<ChatMessage>,
         preferredSpeaker: String,
         focus: String,
-        allowCloudflareFallback: Boolean
+        allowCloudflareFallback: Boolean,
+        cultureMode: String = "standard"
     ): Result<ChatMessage?> = withContext(Dispatchers.IO) {
         runCatching {
             require(mentors.size in 2..3) { "Автономные ответы доступны только для групп." }
@@ -231,7 +243,7 @@ internal object AscendApi {
                 .put("messages", historyForApi(history, threadId))
                 .put("preferredSpeaker", preferredSpeaker)
                 .put("focus", focus)
-                .put("cultureMode", "standard")
+                .put("cultureMode", if (cultureMode == "looksmaxxing") "looksmaxxing" else "standard")
                 .put("allowCloudflareFallback", allowCloudflareFallback)
             mentors.forEach { mentor ->
                 when (mentor) {
@@ -278,7 +290,8 @@ internal object AscendApi {
         mentors: List<String>,
         preferences: JSONObject = JSONObject(),
         conversation: List<ChatMessage> = emptyList(),
-        mode: String = "new"
+        mode: String = "new",
+        cultureMode: String = "standard"
     ): Result<JSONObject> = withContext(Dispatchers.IO) {
         runCatching {
             require(goal.trim().length >= 3) { "Опиши цель подробнее." }
@@ -292,7 +305,7 @@ internal object AscendApi {
             val body = JSONObject()
                 .put("clientId", clientId)
                 .put("lang", language)
-                .put("cultureMode", "standard")
+                .put("cultureMode", if (cultureMode == "looksmaxxing") "looksmaxxing" else "standard")
                 .put("participatingMentorIds", mentorArray)
                 .put("goalDescription", goal.trim().take(2500))
                 .put("preferences", preferences)
@@ -319,7 +332,8 @@ internal object AscendApi {
         currentDay: Int,
         preferences: JSONObject = JSONObject(),
         isActivePlanRevision: Boolean = true,
-        addMentors: List<String> = emptyList()
+        addMentors: List<String> = emptyList(),
+        cultureMode: String = "standard"
     ): Result<JSONObject> = withContext(Dispatchers.IO) {
         runCatching {
             require(changeRequest.trim().length >= 3) { "Опиши, что нужно изменить." }
@@ -331,7 +345,7 @@ internal object AscendApi {
             val body = JSONObject()
                 .put("clientId", clientId)
                 .put("lang", language)
-                .put("cultureMode", "standard")
+                .put("cultureMode", if (cultureMode == "looksmaxxing") "looksmaxxing" else "standard")
                 .put("participatingMentorIds", mentorArray)
                 .put("addMentors", addArray)
                 .put("isActivePlanRevision", isActivePlanRevision)

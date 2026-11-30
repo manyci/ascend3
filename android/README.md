@@ -16,11 +16,11 @@ The native client is being ported against the ASCEND R10 web application and use
 - Photo attachment picker with explicit consent before transmitting an image to an AI provider.
 - Progress photo archive with before/after comparison, private blur mode, and backup import/export including images.
 - R10's 16 achievements, locally persisted and restored through backups.
-- Native 30-day plan generation and revision using the existing plan API, including active plan merge behavior.
+- Native 30-day plan generation and revision using the existing plan API, including active plan merge behavior; progression mode is forwarded as the R10 cultureMode to mentor and plan endpoints.
 - All 37 R10 practice routines and 106 steps, with repetitions/sets, timers, phase selection, animated native movement diagrams, session stats, and resumable progress.
 - Progress photo archive with before/after comparison, private blur mode, and backup import/export including images.
 - Daily Android reminders at a user-selected local time, skipped when all daily tasks are complete and restored after reboot.
-- Theme, language, privacy toggles, local data erase, and JSON backup export/import.
+- Theme, language, Standard/Looksmaxxing progression mode, privacy toggles, local data erase, and JSON backup export/import.
 
 ## Build
 

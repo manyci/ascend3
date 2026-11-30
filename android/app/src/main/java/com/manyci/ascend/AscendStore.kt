@@ -127,6 +127,7 @@ internal data class AppSnapshot(
     val planDone: Set<String> = emptySet(),
     val theme: String = "dark",
     val language: String = "ru",
+    val progressionMode: String = "standard",
     val grain: Boolean = true,
     val reduceMotion: Boolean = false,
     val blurPhotos: Boolean = true,
@@ -215,6 +216,7 @@ internal object AscendStore {
     private val PLAN_DONE = stringSetPreferencesKey("personal_plan_done")
     private val THEME = stringPreferencesKey("theme")
     private val LANGUAGE = stringPreferencesKey("language")
+    private val PROGRESSION_MODE = stringPreferencesKey("progression_mode")
     private val GRAIN = booleanPreferencesKey("grain")
     private val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
     private val BLUR_PHOTOS = booleanPreferencesKey("blur_photos")
@@ -348,6 +350,7 @@ internal object AscendStore {
             planDone = this[PLAN_DONE] ?: emptySet(),
             theme = this[THEME] ?: "dark",
             language = this[LANGUAGE] ?: "ru",
+            progressionMode = this[PROGRESSION_MODE]?.takeIf { it == "looksmaxxing" } ?: "standard",
             grain = this[GRAIN] ?: true,
             reduceMotion = this[REDUCE_MOTION] ?: false,
             blurPhotos = this[BLUR_PHOTOS] ?: true,
@@ -803,6 +806,7 @@ internal object AscendStore {
             when (key) {
                 "theme" -> p[THEME] = value
                 "language" -> p[LANGUAGE] = value
+                "progressionMode" -> p[PROGRESSION_MODE] = if (value == "looksmaxxing") "looksmaxxing" else "standard"
             }
         }
     }
@@ -1417,6 +1421,8 @@ internal object AscendStore {
         val settings = state.optJSONObject("settings") ?: JSONObject()
         val notifications = settings.optJSONObject("notifications") ?: JSONObject()
         val appearance = settings.optJSONObject("appearance") ?: JSONObject()
+        val importedProgressionMode = settings.optString("progressionMode", "standard")
+            .takeIf { it == "looksmaxxing" } ?: "standard"
         val privacy = settings.optJSONObject("privacy") ?: JSONObject()
         val incomingClientId: String? = context.ascendDataStore.data.first()[CLIENT_ID]
 
@@ -1452,6 +1458,7 @@ internal object AscendStore {
             val language = settings.optString("language", "ru")
             p[LANGUAGE] = if (language == "en") "en" else "ru"
             p[THEME] = if (appearance.optString("theme", "dark") == "light") "light" else "dark"
+            p[PROGRESSION_MODE] = importedProgressionMode
             p[GRAIN] = appearance.optBoolean("grain", true)
             p[REDUCE_MOTION] = appearance.optBoolean("reduceMotion", false)
             p[BLUR_PHOTOS] = privacy.optBoolean("blurPhotos", true)

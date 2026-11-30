@@ -57,6 +57,7 @@ internal object AscendBackup {
             .put("lastLevel", 1)
             .put("settings", JSONObject()
                 .put("language", snapshot.language)
+                .put("progressionMode", snapshot.progressionMode)
                 .put("notifications", JSONObject()
                     .put("enabled", snapshot.notificationsEnabled)
                     .put("time", snapshot.notificationTime))

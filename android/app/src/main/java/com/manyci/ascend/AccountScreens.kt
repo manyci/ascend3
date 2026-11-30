@@ -35,7 +35,7 @@ internal fun ProgressScreen(
     onOpenPhotos: () -> Unit,
     onOpenAchievements: () -> Unit
 ) {
-    val level = progressLevel(snapshot.xp)
+    val level = progressionDisplay(snapshot.xp, snapshot.progressionMode)
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val lastSeven = (0..6).map { offset ->
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() - offset * 86_400_000L))
@@ -50,8 +50,9 @@ internal fun ProgressScreen(
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        SectionLabel("ТЕКУЩИЙ УРОВЕНЬ")
-                        Text(level.level.toString(), color = Paper, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                        SectionLabel(if (level.looksmaxxing) "ТЕКУЩИЙ ТИР" else "ТЕКУЩИЙ УРОВЕНЬ")
+                        Text(level.primaryLabel, color = Paper, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                        if (level.looksmaxxing) Text(level.subLabel, color = Muted, fontSize = 10.sp)
                         Text(snapshot.xp.toString() + " XP", color = Orange, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                     Column(horizontalAlignment = Alignment.End) {
@@ -64,7 +65,7 @@ internal fun ProgressScreen(
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Line)) {
                     Box(Modifier.fillMaxWidth(level.percent / 100f).height(8.dp).clip(CircleShape).background(Orange))
                 }
-                Text(level.into.toString() + " / " + level.need + " XP до следующего уровня", color = Muted, fontSize = 10.sp)
+                Text(level.into.toString() + " / " + level.need + " XP до " + level.nextLabel, color = Muted, fontSize = 10.sp)
             }
         }
         item {
@@ -228,6 +229,7 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     onSetTheme: (String) -> Unit,
     onSetLanguage: (String) -> Unit,
+    onSetProgressionMode: (String) -> Unit,
     onToggle: (String, Boolean) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
     onSetNotificationTime: (String) -> Unit,
@@ -286,6 +288,33 @@ internal fun SettingsScreen(
                 }
                 OutlineAction("Отправить тестовое уведомление", onTestNotification, Modifier.fillMaxWidth())
                 Text("Напоминание появляется, только если на сегодня остались незакрытые задания. На Android 13 и новее нужно разрешить уведомления.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
+        }
+        item {
+            Panel {
+                SectionLabel("РЕЖИМ ПРОГРЕССА")
+                Text(
+                    "Режим меняет только отображение уровня и контекст наставников. Накопленный XP и реальные уровни остаются прежними.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = snapshot.progressionMode == "standard",
+                        onClick = { onSetProgressionMode("standard") },
+                        label = { Text("Standard") }
+                    )
+                    FilterChip(
+                        selected = snapshot.progressionMode == "looksmaxxing",
+                        onClick = { onSetProgressionMode("looksmaxxing") },
+                        label = { Text("Looksmaxxing") }
+                    )
+                }
+                Text(
+                    if (snapshot.progressionMode == "looksmaxxing")
+                        "Тиры: SUB 3 → SUB 5 → LTN → MTN → HTN → CHADLITE → CHAD"
+                    else "Обычное отображение уровней ASCEND",
+                    color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+                )
             }
         }
         item {

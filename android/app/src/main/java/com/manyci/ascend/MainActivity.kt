@@ -192,7 +192,8 @@ private fun AscendApp() {
                 },
                 existingMessageId = existingMessage?.id,
                 retryTargets = retryTargets,
-                preservedReplies = preservedReplies
+                preservedReplies = preservedReplies,
+                cultureMode = snapshot.progressionMode
             )
             val error = result.exceptionOrNull()
             if (error != null) {
@@ -300,7 +301,8 @@ private fun AscendApp() {
                 history = messages,
                 preferredSpeaker = speaker,
                 focus = focus,
-                allowCloudflareFallback = fresh.cloudflareFallback
+                allowCloudflareFallback = fresh.cloudflareFallback,
+                cultureMode = fresh.progressionMode
             )
             var continueAutonomous = false
             result.getOrNull()?.let { reply ->
@@ -488,7 +490,8 @@ private fun AscendApp() {
                             goal = goal,
                             mentors = mentors,
                             preferences = preferences,
-                            conversation = history
+                            conversation = history,
+                            cultureMode = snapshot.progressionMode
                         )
                         result.onSuccess {
                             AscendStore.savePlanProposal(context, it.toString(), "new")
@@ -516,7 +519,8 @@ private fun AscendApp() {
                                 mentors = requestMentors.distinct(),
                                 currentDay = currentDay,
                                 preferences = preferences,
-                                addMentors = addMentors
+                                addMentors = addMentors,
+                                cultureMode = snapshot.progressionMode
                             )
                             result.onSuccess {
                                 AscendStore.savePlanProposal(context, it.toString(), "revise", mentors, addMentors)
@@ -594,6 +598,7 @@ private fun AscendApp() {
                 onBack = { route = "profile" },
                 onSetTheme = { value -> scope.launch { AscendStore.updateSetting(context, "theme", value) } },
                 onSetLanguage = { value -> scope.launch { AscendStore.updateSetting(context, "language", value) } },
+                onSetProgressionMode = { value -> scope.launch { AscendStore.updateSetting(context, "progressionMode", value) } },
                 onToggle = { key, value -> scope.launch { AscendStore.updateToggle(context, key, value) } },
                 onSetNotifications = { enabled ->
                     if (!enabled) {
