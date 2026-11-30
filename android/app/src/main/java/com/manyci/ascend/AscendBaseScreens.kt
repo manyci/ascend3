@@ -603,7 +603,7 @@ internal fun PracticeScreen(
                     remaining = if (prev.kind == "reps") 0 else prev.sec
                     repSet = 1; repCount = 0; phase = -1; view = prev.views.firstOrNull() ?: "front"
                 }
-            }, Modifier.weight(1f), enabled = stepIndex > 0)
+            }, Modifier.weight(1f))
             AccentButton(if (stepIndex == steps.lastIndex) "Готово" else "Пропустить шаг", ::nextStep, Modifier.weight(1f))
         }
     }
