@@ -2199,6 +2199,7 @@ window.LM = window.LM || {};
             isActivePlanRevision: isActivePlanRevision,
             currentDay: curDay,
             changeRequest: changeRequest,
+            preferences: opts.preferences || {},
             basePlan: basePlan,
             images: cleanImages,
             explicitConsent: cleanImages.length > 0 ? true : undefined,
