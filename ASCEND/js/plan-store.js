@@ -139,7 +139,7 @@ window.LM = window.LM || {};
 
   function computeDayNumber(plan, refDateKey) {
     if (!plan || !plan.startDate) return 1;
-    const today = refDateKey || dateKeyNow();
+    const today = refDateKey || (plan.status === 'paused' && plan.pausedAt ? plan.pausedAt : dateKeyNow());
     const offset = diffDays(plan.startDate, today) + 1;
     if (offset < 1) return 1;
     if (offset > (plan.durationDays || 30)) return plan.durationDays || 30;
