@@ -252,31 +252,32 @@ internal object AscendStore {
         return GuideCatalog(categories, guides, tasks)
     }
 
-    fun loadPracticeRoutine(context: Context, guideId: String): PracticeRoutine? = try {
-        val root = JSONObject(context.assets.open("practice_catalog.json").bufferedReader().use { it.readText() })
-        val item = root.optJSONObject(guideId) ?: return null
-        val array = item.optJSONArray("steps") ?: JSONArray()
-        val steps = (0 until array.length()).mapNotNull { i ->
-            val step = array.optJSONObject(i) ?: return@mapNotNull null
-            val rig = step.optJSONObject("rig")
-            step.optJSONArray("views")
-            val viewsArray = rig?.optJSONArray("views")
-            PracticeStep(
-                title = step.optString("title"),
-                kind = step.optString("kind", "hold"),
-                sets = step.optInt("sets", 1).coerceAtLeast(1),
-                repsTarget = step.optInt("repsTarget", 0).coerceAtLeast(0),
-                sec = step.optInt("sec", 0).coerceAtLeast(0),
-                demo = step.optString("demo", "box-breath"),
-                rigId = rig?.optString("id")?.takeIf(String::isNotBlank),
-                views = if (viewsArray == null) listOf("front") else (0 until viewsArray.length()).map { viewsArray.optString(it) },
-                phases = step.optJSONArray("phases").asStringList(),
-                reps = step.optString("reps"),
-                cue = step.optString("cue")
-            )
-        }
-        PracticeRoutine(item.optString("mode"), steps, steps.sumOf { it.sec })
-    } catch (_: Exception) { null }
+    fun loadPracticeRoutine(context: Context, guideId: String): PracticeRoutine? {
+        return try {
+            val root = JSONObject(context.assets.open("practice_catalog.json").bufferedReader().use { it.readText() })
+            val item = root.optJSONObject(guideId) ?: return null
+            val array = item.optJSONArray("steps") ?: JSONArray()
+            val steps = (0 until array.length()).mapNotNull { i ->
+                val step = array.optJSONObject(i) ?: return@mapNotNull null
+                val rig = step.optJSONObject("rig")
+                val viewsArray = rig?.optJSONArray("views")
+                PracticeStep(
+                    title = step.optString("title"),
+                    kind = step.optString("kind", "hold"),
+                    sets = step.optInt("sets", 1).coerceAtLeast(1),
+                    repsTarget = step.optInt("repsTarget", 0).coerceAtLeast(0),
+                    sec = step.optInt("sec", 0).coerceAtLeast(0),
+                    demo = step.optString("demo", "box-breath"),
+                    rigId = rig?.optString("id")?.takeIf(String::isNotBlank),
+                    views = if (viewsArray == null) listOf("front") else (0 until viewsArray.length()).map { viewsArray.optString(it) },
+                    phases = step.optJSONArray("phases").asStringList(),
+                    reps = step.optString("reps"),
+                    cue = step.optString("cue")
+                )
+            }
+            PracticeRoutine(item.optString("mode"), steps, steps.sumOf { it.sec })
+        } catch (_: Exception) { null }
+    }
 
     private fun JSONArray?.asStringList(): List<String> {
         if (this == null) return emptyList()
