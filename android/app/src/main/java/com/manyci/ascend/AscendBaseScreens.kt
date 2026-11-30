@@ -1,6 +1,7 @@
 package com.manyci.ascend
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -15,9 +16,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -412,6 +421,125 @@ private fun GuideInfoCard(title: String, body: String, warning: Boolean = false)
 }
 
 @Composable
+private fun PracticeMotionDemo(step: PracticeStep, view: String, phase: Int) {
+    val transition = rememberInfiniteTransition(label = "practice-demo")
+    val motion by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(2200), repeatMode = RepeatMode.Reverse),
+        label = "practice-motion"
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(animation = tween(1500), repeatMode = RepeatMode.Reverse),
+        label = "practice-pulse"
+    )
+    val sway = kotlin.math.sin(motion * Math.PI.toFloat() * 2f)
+    val demo = step.demo
+    val isProfile = view == "profile"
+    val activeOrange = Orange.copy(alpha = if (phase < 0) pulse else 0.75f)
+    Canvas(Modifier.fillMaxWidth().height(204.dp)) {
+        val scale = size.width / 320f
+        val x = size.width * if (isProfile) 0.52f else 0.5f
+        val y = size.height * 0.33f
+        val headShift = when (demo) {
+            "chin-tuck" -> sway * 7f * scale
+            "neck-tilt" -> sway * 5f * scale
+            "eye-tracking" -> sway * 8f * scale
+            else -> 0f
+        }
+        val headX = x + headShift
+        val headR = 31f * scale
+        val neckTop = y + headR * 0.78f
+        val shoulderY = size.height * 0.55f
+        val waistY = size.height * 0.78f
+        val torso = Path().apply {
+            moveTo(x - 16f * scale, neckTop)
+            cubicTo(x - 26f * scale, shoulderY - 18f * scale, x - 65f * scale, shoulderY - 12f * scale, x - 76f * scale, shoulderY + 25f * scale)
+            lineTo(x - 66f * scale, waistY)
+            lineTo(x + 66f * scale, waistY)
+            lineTo(x + 76f * scale, shoulderY + 25f * scale)
+            cubicTo(x + 65f * scale, shoulderY - 12f * scale, x + 26f * scale, shoulderY - 18f * scale, x + 16f * scale, neckTop)
+            close()
+        }
+        drawPath(torso, Color(0xFF35353C))
+        drawPath(torso, Muted.copy(alpha = 0.65f), style = Stroke(width = 1.4f * scale))
+
+        // Neck, head and face profile/front silhouette.
+        drawLine(Muted.copy(alpha = 0.85f), Offset(x - 10f * scale, neckTop), Offset(x - 12f * scale, shoulderY - 6f * scale), 8f * scale)
+        drawLine(Muted.copy(alpha = 0.85f), Offset(x + 10f * scale, neckTop), Offset(x + 12f * scale, shoulderY - 6f * scale), 8f * scale)
+        drawCircle(Color(0xFFB88B75), headR, Offset(headX, y))
+        drawCircle(Color(0xFF6D4C41), headR, Offset(headX, y), style = Stroke(width = 1.3f * scale))
+        if (isProfile) {
+            val nose = Path().apply {
+                moveTo(headX + headR * 0.65f, y - 2f * scale)
+                lineTo(headX + headR + 7f * scale, y + 5f * scale)
+                lineTo(headX + headR * 0.55f, y + 9f * scale)
+            }
+            drawPath(nose, Color(0xFF6D4C41), style = Stroke(width = 2f * scale))
+            drawCircle(Ink, 2.2f * scale, Offset(headX + 13f * scale, y - 7f * scale))
+            drawLine(Color(0xFF6D4C41), Offset(headX + 17f * scale, y + 14f * scale), Offset(headX + 25f * scale, y + 14f * scale), 1.5f * scale)
+        } else {
+            drawCircle(Ink, 2.1f * scale, Offset(headX - 10f * scale, y - 4f * scale))
+            drawCircle(Ink, 2.1f * scale, Offset(headX + 10f * scale, y - 4f * scale))
+            drawLine(Color(0xFF6D4C41), Offset(headX - 7f * scale, y + 15f * scale), Offset(headX + 7f * scale, y + 15f * scale), 1.5f * scale)
+        }
+        drawLine(Orange.copy(alpha = 0.65f), Offset(x - 22f * scale, shoulderY + 4f * scale), Offset(x + 22f * scale, shoulderY + 4f * scale), 2f * scale)
+
+        // Arms and legs. Selected demos subtly animate the relevant joint.
+        val armSwing = when (demo) {
+            "chest-stretch", "pull-apart", "wall-angels", "groom-brows", "spf-apply" -> sway * 18f * scale
+            else -> 0f
+        }
+        val armY = if (demo == "chest-stretch" || demo == "wall-angels") shoulderY - 12f * scale else shoulderY + 12f * scale
+        drawLine(Muted, Offset(x - 56f * scale, armY), Offset(x - 87f * scale - armSwing, armY + 38f * scale), 8f * scale)
+        drawLine(Muted, Offset(x + 56f * scale, armY), Offset(x + 87f * scale + armSwing, armY + 38f * scale), 8f * scale)
+        val knee = if (demo == "squat-hinge" || demo == "brisk-walk") sway * 12f * scale else 0f
+        drawLine(Muted, Offset(x - 25f * scale, waistY), Offset(x - 31f * scale - knee, size.height - 18f * scale), 9f * scale)
+        drawLine(Muted, Offset(x + 25f * scale, waistY), Offset(x + 31f * scale + knee, size.height - 18f * scale), 9f * scale)
+
+        // R10 exercise-specific emphasis: arrows, breath rings and target zones.
+        when (demo) {
+            "chin-tuck", "neck-tilt", "neck-curls" -> {
+                drawCircle(activeOrange, 14f * scale, Offset(headX, y + headR + 2f * scale), style = Stroke(width = 3f * scale))
+                val from = Offset(headX + 54f * scale, y + 8f * scale)
+                val to = Offset(headX + 28f * scale, y + 8f * scale)
+                drawLine(activeOrange, from, to, 3f * scale)
+                drawLine(activeOrange, to, Offset(to.x + 8f * scale, to.y - 7f * scale), 3f * scale)
+                drawLine(activeOrange, to, Offset(to.x + 8f * scale, to.y + 7f * scale), 3f * scale)
+            }
+            "box-breath", "nasal-breathe" -> {
+                val r = (29f + 12f * motion) * scale
+                drawCircle(activeOrange, r, Offset(x, shoulderY + 20f * scale), style = Stroke(width = 2f * scale))
+                drawCircle(activeOrange.copy(alpha = 0.35f), r + 8f * scale, Offset(x, shoulderY + 20f * scale), style = Stroke(width = 1f * scale))
+            }
+            "dental-brush" -> {
+                drawLine(activeOrange, Offset(headX - 16f * scale, y + 17f * scale), Offset(headX + 16f * scale, y + 17f * scale), 4f * scale)
+                drawLine(Paper, Offset(headX - 18f * scale, y + 13f * scale), Offset(headX + 18f * scale, y + 13f * scale), 2f * scale)
+            }
+            "eye-tracking", "eye-relaxation" -> {
+                drawCircle(activeOrange, 10f * scale, Offset(headX + sway * 8f * scale, y - 4f * scale), style = Stroke(width = 2f * scale))
+                drawLine(activeOrange, Offset(headX - 44f * scale, y - 4f * scale), Offset(headX + 44f * scale, y - 4f * scale), 1.5f * scale)
+            }
+            "squat-hinge", "hip-flexor", "brisk-walk" -> {
+                drawCircle(activeOrange, 8f * scale, Offset(x + 31f * scale + knee, size.height - 18f * scale), style = Stroke(width = 2.5f * scale))
+                drawLine(activeOrange, Offset(x - 95f * scale, shoulderY + 30f * scale), Offset(x + 95f * scale, shoulderY + 30f * scale), 1f * scale)
+            }
+            else -> {
+                drawCircle(activeOrange, 17f * scale, Offset(x, shoulderY + 5f * scale), style = Stroke(width = 2.4f * scale))
+                val sweep = Path().apply {
+                    moveTo(x - 88f * scale, shoulderY + 25f * scale)
+                    cubicTo(x - 45f * scale, shoulderY - 8f * scale, x + 50f * scale, shoulderY - 8f * scale, x + 88f * scale, shoulderY + 25f * scale)
+                }
+                drawPath(sweep, activeOrange, style = Stroke(width = 2f * scale))
+            }
+        }
+        drawCircle(Orange.copy(alpha = pulse), 3f * scale, Offset(x, 12f * scale))
+    }
+}
+
+@Composable
 internal fun PracticeScreen(
     guide: Guide,
     routine: PracticeRoutine?,
@@ -538,11 +666,10 @@ internal fun PracticeScreen(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(18.dp)).background(SurfaceTwo), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("◉", color = Orange, fontSize = 42.sp)
-                    Text(if (view == "profile") "ВИД СБОКУ" else "ВИД СПЕРЕДИ", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
-                    Text("DEMO · ${current.rigId ?: current.demo}", color = Paper, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SurfaceTwo).padding(horizontal = 10.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    PracticeMotionDemo(current, view, phase)
+                    Text("ДВИЖЕНИЕ · ${current.rigId ?: current.demo}", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (current.phases.isNotEmpty()) {
