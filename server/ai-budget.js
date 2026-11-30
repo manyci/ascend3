@@ -107,8 +107,18 @@ function readLimits() {
 }
 
 function redisConfig() {
-  const url = String(process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
-  const token = String(process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  // Support both the app's canonical names and Vercel Upstash integration
+  // names when the integration prefix is UPSTASH_REDIS_REST.
+  const url = String(
+    process.env.UPSTASH_REDIS_REST_URL ||
+    process.env.UPSTASH_REDIS_REST_KV_REST_API_URL ||
+    ''
+  ).trim().replace(/\/+$/, '');
+  const token = String(
+    process.env.UPSTASH_REDIS_REST_TOKEN ||
+    process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN ||
+    ''
+  ).trim();
   return url && token ? { url, token } : null;
 }
 
