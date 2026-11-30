@@ -39,7 +39,7 @@ internal fun PlanScreen(
     onDiscardProposal: () -> Unit,
     onGoalChange: (String) -> Unit,
     onGenerate: (String, List<String>, JSONObject) -> Unit,
-    onRevise: (String, List<String>, JSONObject) -> Unit,
+    onRevise: (String, List<String>, List<String>, JSONObject) -> Unit,
     onToggleTask: (String) -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -49,13 +49,20 @@ internal fun PlanScreen(
     val proposal = remember(proposalJson) { try { JSONObject(proposalJson).takeIf { it.length() > 0 } } catch (_: Exception) { null } }
     val proposedPlan = proposal?.optJSONObject("plan")
     val proposalMode = proposal?.optString("mode", "new") ?: "new"
+    val planMentorIds = remember(plan?.optString("id")) {
+        val array = plan?.optJSONArray("participatingMentorIds") ?: JSONArray()
+        (0 until array.length()).map { array.optString(it) }.filter { it in setOf("barrett", "chico", "sean") }.toSet()
+    }
     var experience by rememberSaveable { mutableStateOf("") }
     var dailyMinutes by rememberSaveable { mutableIntStateOf(0) }
     var priorities by rememberSaveable { mutableStateOf("") }
     var personalPreferences by rememberSaveable { mutableStateOf("") }
     var routine by rememberSaveable { mutableStateOf("") }
     var limitations by rememberSaveable { mutableStateOf("") }
-    var mentors by rememberSaveable { mutableStateOf(setOf("barrett")) }
+    var mentors by rememberSaveable(plan?.optString("id")) {
+        mutableStateOf(planMentorIds.ifEmpty { setOf("barrett") })
+    }
+    var addMentors by rememberSaveable { mutableStateOf(emptySet<String>()) }
     var expandedDay by rememberSaveable { mutableIntStateOf(1) }
     var reviseText by rememberSaveable { mutableStateOf("") }
     var showRevise by rememberSaveable { mutableStateOf(false) }
@@ -222,12 +229,22 @@ internal fun PlanScreen(
                         OutlinedTextField(value = reviseText, onValueChange = { reviseText = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Пожелания к обновлению") })
                         Spacer(Modifier.height(8.dp))
                         PlanPreferences(priorities, { priorities = it }, personalPreferences, { personalPreferences = it }, routine, { routine = it }, limitations, { limitations = it })
-                        MentorChecks(mentors) { mentors = it }
+                        Text("НАСТАВНИКИ, ЧЬИ ЗАДАНИЯ НУЖНО ИЗМЕНИТЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        MentorChecks(mentors, { selected ->
+                            mentors = selected
+                            addMentors = addMentors - selected
+                        }, planMentorIds)
+                        Spacer(Modifier.height(8.dp))
+                        Text("ДОБАВИТЬ НАСТАВНИКОВ В ПЛАН", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        MentorChecks(addMentors, { selected ->
+                            addMentors = selected - mentors
+                        }, setOf("barrett", "chico", "sean") - planMentorIds)
                         AccentButton("Обновить план", {
-                            onRevise(reviseText, mentors.toList(), preferences())
+                            onRevise(reviseText, mentors.toList(), addMentors.toList(), preferences())
                             showRevise = false
                             reviseText = ""
-                        }, Modifier.fillMaxWidth(), reviseText.trim().length >= 3 && mentors.isNotEmpty())
+                            addMentors = emptySet()
+                        }, Modifier.fillMaxWidth(), reviseText.trim().length >= 3 && (mentors.isNotEmpty() || addMentors.isNotEmpty()))
                     }
                 }
             }
@@ -297,11 +314,19 @@ private fun PlanPreferences(
 }
 
 @Composable
-private fun MentorChecks(selected: Set<String>, onSelected: (Set<String>) -> Unit) {
+private fun MentorChecks(
+    selected: Set<String>,
+    onSelected: (Set<String>) -> Unit,
+    allowed: Set<String> = setOf("barrett", "chico", "sean")
+) {
     listOf("barrett" to "Barrett", "chico" to "Chico", "sean" to "Sean").forEach { (id, name) ->
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = id in selected, onCheckedChange = { onSelected(if (it) selected + id else selected - id) })
-            Text(name, color = mentorColor(id), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Checkbox(
+                checked = id in selected,
+                enabled = id in allowed,
+                onCheckedChange = { onSelected(if (it) selected + id else selected - id) }
+            )
+            Text(name, color = if (id in allowed) mentorColor(id) else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
