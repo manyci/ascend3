@@ -336,7 +336,7 @@ function sanitizePreferences(raw) {
   return {
     experienceLevel: validExp.has(rawExp) ? rawExp : '',
     dailyTimeMinutes: Number.isFinite(timeVal) && timeVal > 0 ? Math.max(5, Math.min(240, Math.round(timeVal))) : null,
-    preferences: cleanStr(src.preferences || '', 600),
+    preferences: cleanStr(src.preferences || src.personalPreferences || '', 600),
     currentRoutine: cleanStr(src.currentRoutine || '', 600),
     limitations: cleanStr(src.limitations || '', 500),
     priorities: cleanStr(src.priorities || '', 500),
