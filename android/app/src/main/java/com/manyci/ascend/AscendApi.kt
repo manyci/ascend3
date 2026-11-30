@@ -71,12 +71,12 @@ internal object AscendApi {
                 request.put("memorySummary", "")
                 request.put("updateSummary", sharedMemory)
                 when (mentor) {
-                    "barrett" -> request.put("barrettSettings", JSONObject()
-                        .put("directness", 75).put("humor", 55).put("detail", 65).put("strictness", 70))
-                    "chico" -> request.put("chicoSettings", JSONObject()
-                        .put("sociability", 80).put("humor", 75).put("creativity", 80).put("detail", 60))
-                    "sean" -> request.put("seanSettings", JSONObject()
-                        .put("poise", 80).put("humor", 60).put("styleFocus", 85).put("detail", 65))
+                    "barrett" -> request.put("barrettSettings", mentorSettings.optJSONObject("barrett")?.let { JSONObject(it.toString()) }
+                        ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("barrett"))
+                    "chico" -> request.put("chicoSettings", mentorSettings.optJSONObject("chico")?.let { JSONObject(it.toString()) }
+                        ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("chico"))
+                    "sean" -> request.put("seanSettings", mentorSettings.optJSONObject("sean")?.let { JSONObject(it.toString()) }
+                        ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("sean"))
                 }
             } else {
                 request.put("routingMode", if (retryTargets.isNullOrEmpty()) "auto" else "retry")
@@ -89,14 +89,15 @@ internal object AscendApi {
                     request.put("allowedTargets", targets)
                     if (!groupName.isNullOrBlank()) request.put("groupName", groupName.take(48))
                 }
-                val mentor = mentors.first()
-                when (mentor) {
-                    "barrett" -> request.put("barrettSettings", mentorSettings.optJSONObject("barrett")?.let { JSONObject(it.toString()) }
-                        ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("barrett"))
-                    "chico" -> request.put("chicoSettings", mentorSettings.optJSONObject("chico")?.let { JSONObject(it.toString()) }
-                        ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("chico"))
-                    "sean" -> request.put("seanSettings", mentorSettings.optJSONObject("sean")?.let { JSONObject(it.toString()) }
-                        ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("sean"))
+                mentors.forEach { mentor ->
+                    when (mentor) {
+                        "barrett" -> request.put("barrettSettings", mentorSettings.optJSONObject("barrett")?.let { JSONObject(it.toString()) }
+                            ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("barrett"))
+                        "chico" -> request.put("chicoSettings", mentorSettings.optJSONObject("chico")?.let { JSONObject(it.toString()) }
+                            ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("chico"))
+                        "sean" -> request.put("seanSettings", mentorSettings.optJSONObject("sean")?.let { JSONObject(it.toString()) }
+                            ?: JSONObject(AscendStore.DEFAULT_MENTOR_SETTINGS_JSON).getJSONObject("sean"))
+                    }
                 }
             }
 

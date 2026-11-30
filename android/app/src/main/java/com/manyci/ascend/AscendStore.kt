@@ -128,7 +128,7 @@ internal data class AppSnapshot(
     val theme: String = "dark",
     val language: String = "ru",
     val progressionMode: String = "standard",
-    val mentorSettingsJson: String = DEFAULT_MENTOR_SETTINGS_JSON,
+    val mentorSettingsJson: String = AscendStore.DEFAULT_MENTOR_SETTINGS_JSON,
     val grain: Boolean = true,
     val reduceMotion: Boolean = false,
     val blurPhotos: Boolean = true,
