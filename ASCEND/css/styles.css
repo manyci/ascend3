@@ -2967,6 +2967,18 @@ noscript { display: block; padding: 30px; font: 700 20px var(--display); }
 .plan-overview-card {
   display: flex; flex-direction: column; gap: 12px;
 }
+.plan-complete-summary {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface-2);
+}
+.plan-complete-heading {
+  display: flex; align-items: center; gap: 7px;
+  font: 700 13px/1.3 var(--body); color: var(--fg);
+}
+.plan-complete-summary p {
+  margin: 0; color: var(--dim); font: 400 12px/1.45 var(--body);
+}
 .plan-ov-top {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
 }
@@ -3001,6 +3013,7 @@ noscript { display: block; padding: 30px; font: 700 20px var(--display); }
 .plan-cal-legend .dot.cur { background: #ff6b1a; }
 .plan-cal-legend .dot.rec { background: var(--surface-2); border: 1px dashed var(--dim); }
 .plan-cal-legend .dot.up { background: var(--surface-2); border: 1px solid var(--line-strong); }
+.plan-cal-legend .dot.missed { background: var(--surface-2); border: 1px dashed var(--dim); opacity: .72; }
 
 .plan-cal-grid {
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px;
@@ -3025,6 +3038,9 @@ noscript { display: block; padding: 30px; font: 700 20px var(--display); }
 }
 .plan-cal-tile.is-recovery {
   border-style: dashed; border-color: var(--line-strong); opacity: .88;
+}
+.plan-cal-tile.is-incomplete {
+  border-style: dashed; border-color: var(--dim); opacity: .72;
 }
 .plan-cal-tile.is-selected {
   outline: 2px solid var(--fg); outline-offset: 1px;
