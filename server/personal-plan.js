@@ -1207,5 +1207,8 @@ module.exports = {
   sanitizeParticipatingMentors,
   validateAndNormalizePlan,
   mergeActivePlanRevision,
+  buildSystemInstruction,
+  buildGeneratePrompt,
+  buildRevisionPrompt,
   createPersonalPlanRouter,
 };
