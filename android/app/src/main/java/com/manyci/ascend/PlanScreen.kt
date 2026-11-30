@@ -1,0 +1,246 @@
+package com.manyci.ascend
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+internal fun PlanScreen(
+    snapshot: AppSnapshot,
+    goal: String,
+    onGoalChange: (String) -> Unit,
+    onGenerate: (String, List<String>, JSONObject) -> Unit,
+    onRevise: (String, List<String>, JSONObject) -> Unit,
+    onToggleTask: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    val plan = remember(snapshot.planJson) { try { JSONObject(snapshot.planJson).takeIf { it.length() > 0 } } catch (_: Exception) { null } }
+    var experience by rememberSaveable { mutableStateOf("beginner") }
+    var dailyMinutes by rememberSaveable { mutableIntStateOf(30) }
+    var priorities by rememberSaveable { mutableStateOf("") }
+    var routine by rememberSaveable { mutableStateOf("") }
+    var limitations by rememberSaveable { mutableStateOf("") }
+    var mentors by rememberSaveable { mutableStateOf(setOf("barrett")) }
+    var expandedDay by rememberSaveable { mutableIntStateOf(1) }
+    var reviseText by rememberSaveable { mutableStateOf("") }
+    var showRevise by rememberSaveable { mutableStateOf(false) }
+    var replaceConfirm by rememberSaveable { mutableStateOf(false) }
+
+    fun preferences(): JSONObject = JSONObject()
+        .put("experienceLevel", experience)
+        .put("dailyTimeMinutes", dailyMinutes)
+        .put("priorities", priorities.trim())
+        .put("currentRoutine", routine.trim())
+        .put("limitations", limitations.trim())
+
+    val days = plan?.optJSONArray("days") ?: JSONArray()
+    val duration = plan?.optInt("durationDays", 30) ?: 30
+    val currentDay = plan?.optInt("currentDay", 1) ?: 1
+    val tasksTotal = (0 until days.length()).sumOf { days.optJSONObject(it)?.optJSONArray("tasks")?.length() ?: 0 }
+    val tasksDone = snapshot.planDone.size.coerceAtMost(tasksTotal)
+    val pct = if (tasksTotal <= 0) 0 else (tasksDone * 100 / tasksTotal)
+
+    if (replaceConfirm) {
+        AlertDialog(
+            onDismissRequest = { replaceConfirm = false },
+            title = { Text("Заменить текущий план?") },
+            text = { Text("Новый 30-дневный план заменит текущую программу на этом устройстве.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    replaceConfirm = false
+                    onGenerate(goal, mentors.toList(), preferences())
+                }) { Text("Создать новый") }
+            },
+            dismissButton = { TextButton(onClick = { replaceConfirm = false }) { Text("Отмена") } }
+        )
+    }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = Paper) }
+                Column(Modifier.weight(1f)) {
+                    Text("ТВОЙ ПЛАН", color = Orange, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("30 дней развития", color = Paper, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        if (plan == null) {
+            item {
+                Panel {
+                    Text("Создай персональную программу", color = Paper, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Опиши цель и выбери наставников. ASCEND составит последовательный план на 30 дней.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(value = goal, onValueChange = onGoalChange, modifier = Modifier.fillMaxWidth(), label = { Text("Твоя цель") }, minLines = 3, maxLines = 5)
+                    Spacer(Modifier.height(12.dp))
+                    Text("УРОВЕНЬ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("beginner" to "Начинающий", "intermediate" to "Средний", "advanced" to "Продвинутый").forEach { (id, label) ->
+                            FilterChip(selected = experience == id, onClick = { experience = id }, label = { Text(label, fontSize = 10.sp) })
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("ВРЕМЯ В ДЕНЬ · " + dailyMinutes + " МИН", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Slider(value = dailyMinutes.toFloat(), onValueChange = { dailyMinutes = it.toInt() }, valueRange = 10f..90f, steps = 7)
+                    PlanPreferences(priorities, { priorities = it }, routine, { routine = it }, limitations, { limitations = it })
+                    Spacer(Modifier.height(10.dp))
+                    Text("НАСТАВНИКИ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    MentorChecks(mentors) { mentors = it }
+                    Spacer(Modifier.height(12.dp))
+                    AccentButton("Создать 30-дневный план", { onGenerate(goal, mentors.toList(), preferences()) }, Modifier.fillMaxWidth(), goal.trim().length >= 3 && mentors.isNotEmpty())
+                }
+            }
+        } else {
+            item {
+                Panel {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SectionLabel("ДЕНЬ " + currentDay + " ИЗ " + duration)
+                            Text(plan.optString("title", "Твой персональный план"), color = Paper, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(pct.toString() + "%", color = Orange, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Line)) {
+                        Box(Modifier.fillMaxWidth(pct / 100f).height(8.dp).clip(CircleShape).background(Orange))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(plan.optString("description"), color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(tasksDone.toString() + " из " + tasksTotal + " заданий выполнено", color = Orange, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    val roster = plan.optJSONArray("participatingMentorIds") ?: JSONArray()
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (i in 0 until roster.length()) {
+                            val id = roster.optString(i)
+                            Text(id.replaceFirstChar(Char::uppercase), color = mentorColor(id), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionLabel("ПРОГРАММА НА 30 ДНЕЙ")
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { showRevise = !showRevise }) { Text(if (showRevise) "Скрыть правки" else "Изменить план", color = Orange, fontSize = 11.sp) }
+                }
+            }
+            if (showRevise) {
+                item {
+                    Panel {
+                        Text("Что нужно изменить?", color = Paper, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = reviseText, onValueChange = { reviseText = it.take(2000) }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Пожелания к обновлению") })
+                        Spacer(Modifier.height(8.dp))
+                        MentorChecks(mentors) { mentors = it }
+                        AccentButton("Обновить план", {
+                            onRevise(reviseText, mentors.toList(), preferences())
+                            showRevise = false
+                            reviseText = ""
+                        }, Modifier.fillMaxWidth(), reviseText.trim().length >= 3 && mentors.isNotEmpty())
+                    }
+                }
+            }
+            items((0 until days.length()).toList(), key = { it }) { index ->
+                val day = days.optJSONObject(index) ?: JSONObject()
+                val dayNum = day.optInt("dayNumber", index + 1)
+                val tasks = day.optJSONArray("tasks") ?: JSONArray()
+                val dayDone = (0 until tasks.length()).count { i -> tasks.optJSONObject(i)?.optString("id") in snapshot.planDone }
+                val isOpen = expandedDay == dayNum
+                Panel(Modifier.clickable { expandedDay = if (isOpen) 0 else dayNum }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("ДЕНЬ " + dayNum + " · " + day.optString("title", "День " + dayNum), color = Paper, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(day.optString("description"), color = Muted, fontSize = 11.sp, maxLines = 2)
+                        }
+                        Text(dayDone.toString() + "/" + tasks.length(), color = Orange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Filled.ArrowForward, null, tint = Muted, modifier = Modifier.size(15.dp))
+                    }
+                    if (isOpen) {
+                        Spacer(Modifier.height(8.dp))
+                        if (day.optBoolean("isRecovery") && tasks.length() == 0) {
+                            Text("День восстановления · " + day.optString("description"), color = Muted, fontSize = 12.sp)
+                        }
+                        for (i in 0 until tasks.length()) {
+                            val task = tasks.optJSONObject(i) ?: continue
+                            val id = task.optString("id")
+                            val done = id in snapshot.planDone
+                            Row(Modifier.fillMaxWidth().clickable { onToggleTask(id) }.padding(vertical = 9.dp), verticalAlignment = Alignment.Top) {
+                                Checkbox(checked = done, onCheckedChange = { onToggleTask(id) })
+                                Column(Modifier.weight(1f)) {
+                                    Text(task.optString("title"), color = if (done) Muted else Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(task.optString("description"), color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                                    val mentor = task.optString("mentorId")
+                                    Text(mentor.replaceFirstChar(Char::uppercase) + " · " + task.optInt("estimatedDuration", 5) + " мин", color = mentorColor(mentor), fontSize = 9.sp)
+                                    val instructions = task.optJSONArray("instructions")
+                                    if (instructions != null && instructions.length() > 0) {
+                                        Text((0 until instructions.length()).joinToString("\n") { (it + 1).toString() + ". " + instructions.optString(it) }, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                                    }
+                                }
+                            }
+                            Divider(color = Line)
+                        }
+                    }
+                }
+            }
+            item {
+                OutlineAction("Создать новый план", { replaceConfirm = true }, Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanPreferences(
+    priorities: String, onPriorities: (String) -> Unit,
+    routine: String, onRoutine: (String) -> Unit,
+    limitations: String, onLimitations: (String) -> Unit
+) {
+    OutlinedTextField(value = priorities, onValueChange = onPriorities, modifier = Modifier.fillMaxWidth(), label = { Text("Приоритеты") }, singleLine = true)
+    Spacer(Modifier.height(7.dp))
+    OutlinedTextField(value = routine, onValueChange = onRoutine, modifier = Modifier.fillMaxWidth(), label = { Text("Текущая рутина") }, singleLine = true)
+    Spacer(Modifier.height(7.dp))
+    OutlinedTextField(value = limitations, onValueChange = onLimitations, modifier = Modifier.fillMaxWidth(), label = { Text("Ограничения или травмы") }, singleLine = true)
+}
+
+@Composable
+private fun MentorChecks(selected: Set<String>, onSelected: (Set<String>) -> Unit) {
+    listOf("barrett" to "Barrett", "chico" to "Chico", "sean" to "Sean").forEach { (id, name) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = id in selected, onCheckedChange = { onSelected(if (it) selected + id else selected - id) })
+            Text(name, color = mentorColor(id), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+internal fun mentorColor(id: String): Color = when (id) {
+    "chico" -> Color(0xFF38BDF8)
+    "sean" -> Color(0xFFA78BFA)
+    else -> Color(0xFFFF6B1A)
+}
