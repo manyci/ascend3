@@ -67,7 +67,8 @@ internal data class ChatMessage(
     val text: String,
     val sender: String,
     val timestamp: Long,
-    val status: String = "sent"
+    val status: String = "sent",
+    val hasAttachment: Boolean = false
 )
 
 internal data class AppSnapshot(
@@ -459,7 +460,8 @@ internal object AscendStore {
                 text = o.optString("text"),
                 sender = o.optString("sender", threadId),
                 timestamp = o.optLong("timestamp"),
-                status = o.optString("status", "sent")
+                status = o.optString("status", "sent"),
+                hasAttachment = o.optBoolean("hasAttachment", false)
             )
         }
     } catch (_: Exception) { emptyList() }
@@ -477,6 +479,7 @@ internal object AscendStore {
                         .put("sender", m.sender)
                         .put("timestamp", m.timestamp)
                         .put("status", m.status)
+                        .put("hasAttachment", m.hasAttachment)
                 )
             }
             root.put(threadId, arr)
