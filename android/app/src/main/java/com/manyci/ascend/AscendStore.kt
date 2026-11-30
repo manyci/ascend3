@@ -349,12 +349,19 @@ internal object AscendStore {
             if (firstStudy) p[STATS_GUIDES] = (p[STATS_GUIDES] ?: 0) + 1
             val done = (p[DAILY_DONE] ?: emptySet()).toMutableSet()
             val guideTaskId = "guide:" + guide.id
-            if (guideTaskId in try {
-                    val a = JSONArray(p[DAILY_IDS] ?: "[]")
-                    (0 until a.length()).map { a.optString(it) }
-                } catch (_: Exception) { emptyList() }
-            ) done.add(guideTaskId)
+            val todayIds = try {
+                val a = JSONArray(p[DAILY_IDS] ?: "[]")
+                (0 until a.length()).map { a.optString(it) }
+            } catch (_: Exception) { emptyList() }
+            if (guideTaskId in todayIds && done.add(guideTaskId)) {
+                p[STATS_TASKS] = (p[STATS_TASKS] ?: 0) + 1
+            }
             p[DAILY_DONE] = done
+            if (todayIds.isNotEmpty() && todayIds.all { it in done } && p[PERFECT_PAID] != true) {
+                p[PERFECT_PAID] = true
+                p[STATS_PERFECT] = (p[STATS_PERFECT] ?: 0) + 1
+                awardXp(p, 25, "bonus", "Perfect day", "bonus:perfect")
+            }
             addHistory(p, "guide:" + guide.id, "Studied: " + guide.title, "guide", 0)
         }
     }
@@ -727,9 +734,6 @@ internal object AscendStore {
                     if (dayComplete && !day.optBoolean("perfectPaid")) {
                         day.put("perfectPaid", true)
                         awardXp(p, 25, "planDay", "Plan day complete", "plan-day:" + day.optInt("dayNumber"))
-                    } else if (!dayComplete && day.optBoolean("perfectPaid")) {
-                        day.put("perfectPaid", false)
-                        removeHistoryAndXp(p, "plan-day:" + day.optInt("dayNumber"), 25)
                     }
                     changed = true
                     break
