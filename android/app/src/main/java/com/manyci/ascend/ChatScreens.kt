@@ -10,6 +10,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,17 +60,17 @@ internal fun ChatListScreen(
         }
         item { SectionLabel(localizedUiText("ЛИЧНЫЕ НАСТАВНИКИ")) }
         item {
-            ChatMentorCard("Barrett", "Стратегия, цели и дисциплина", SITE_ASSET + "/avatars/barrett-portrait.png", Orange) {
+            ChatMentorCard("Barrett", "Стратегия, цели и дисциплина", chatAvatarUrl("barrett"), Orange) {
                 onOpenThread("barrett", listOf("barrett"), "Barrett")
             }
         }
         item {
-            ChatMentorCard("Chico", "Энергия, привычки и практичные решения", SITE_ASSET + "/avatars/chico-portrait.png", Blue) {
+            ChatMentorCard("Chico", "Энергия, привычки и практичные решения", chatAvatarUrl("chico"), Blue) {
                 onOpenThread("chico", listOf("chico"), "Chico")
             }
         }
         item {
-            ChatMentorCard("Sean", "Стиль, подача и уверенность", SITE_ASSET + "/avatars/sean-portrait.jpg", Purple) {
+            ChatMentorCard("Sean", "Стиль, подача и уверенность", chatAvatarUrl("sean"), Purple) {
                 onOpenThread("sean", listOf("sean"), "Sean")
             }
         }
@@ -92,18 +93,18 @@ internal fun ChatListScreen(
                 Text(localizedUiText("Пока нет сохранённых сообщений."), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
             } else recent.forEach { (id, name) ->
                 val count = AscendStore.readChatMessages(snapshot.chatJson, id).size
+                val mentors = when (id) {
+                    "duo" -> listOf("barrett", "chico")
+                    "trio" -> listOf("barrett", "chico", "sean")
+                    else -> listOf(id)
+                }
                 Row(
                     Modifier.fillMaxWidth().clickable {
-                        val mentors = when (id) {
-                            "duo" -> listOf("barrett", "chico")
-                            "trio" -> listOf("barrett", "chico", "sean")
-                            else -> listOf(id)
-                        }
                         onOpenThread(id, mentors, name)
                     }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.ChatBubble, null, tint = Orange, modifier = Modifier.size(19.dp))
+                    ChatHistoryAvatar(id, mentors)
                     Spacer(Modifier.width(10.dp))
                     Text(name, color = Paper, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text(count.toString() + " сообщений", color = Muted, fontSize = 10.sp)
@@ -121,7 +122,7 @@ internal fun ChatListScreen(
                     Modifier.fillMaxWidth().clickable { onOpenThread(id, mentors, name) }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.ChatBubble, null, tint = Purple, modifier = Modifier.size(19.dp))
+                    ChatHistoryAvatar(id, mentors)
                     Spacer(Modifier.width(10.dp))
                     Text(name, color = Paper, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text(count.toString() + " сообщений", color = Muted, fontSize = 10.sp)
@@ -138,11 +139,57 @@ internal fun ChatListScreen(
     )
 }
 
+private fun chatAvatarUrl(id: String): String = SITE_ASSET + when (id) {
+    "barrett" -> "/avatars/barrett.jpg"
+    "chico" -> "/avatars/chico.jpg"
+    "sean" -> "/avatars/sean.webp"
+    "duo" -> "/avatars/duo.jpg"
+    "trio" -> "/avatars/trio.jpg"
+    else -> "/avatars/barrett.jpg"
+}
+
+@Composable
+private fun ChatHistoryAvatar(threadId: String, mentors: List<String>) {
+    val knownAvatar = when (threadId) {
+        "barrett", "chico", "sean", "duo", "trio" -> chatAvatarUrl(threadId)
+        else -> null
+    }
+    val borderColor = when (threadId) {
+        "chico" -> Blue
+        "sean", "trio" -> Purple
+        else -> Orange
+    }
+    if (knownAvatar != null) {
+        AsyncImage(
+            model = knownAvatar,
+            contentDescription = null,
+            modifier = Modifier.size(42.dp).clip(CircleShape).border(1.5.dp, borderColor, CircleShape),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+        )
+    } else {
+        val members = mentors.distinct().filter { it in setOf("barrett", "chico", "sean") }.take(3)
+        Box(
+            Modifier.size(42.dp).clip(CircleShape).border(1.5.dp, Purple, CircleShape)
+        ) {
+            Row(Modifier.fillMaxSize()) {
+                members.forEach { member ->
+                    AsyncImage(
+                        model = chatAvatarUrl(member),
+                        contentDescription = null,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChatMentorCard(name: String, subtitle: String, image: String, accent: Color, onClick: () -> Unit) {
     Surface(Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(17.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, Line)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(model = image, contentDescription = name, modifier = Modifier.size(58.dp).clip(RoundedCornerShape(13.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            AsyncImage(model = image, contentDescription = name, modifier = Modifier.size(58.dp).clip(CircleShape).border(1.5.dp, accent, CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, color = accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
