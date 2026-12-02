@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.animation.Crossfade
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.animation.core.RepeatMode
@@ -528,26 +529,39 @@ private fun PracticeMotionDemo(step: PracticeStep, view: String, phase: Int) {
             }
         }
     }
-    val assetPath = remember(rigId, view, visualPhase) {
-        "practice_demos/rig_${rigId}_${view}_${visualPhase}.svg"
-    }
-    val svg by produceState<SVG?>(null, assetPath) {
+    // Preload every phase for this rig/view once. Keeping the current and next
+    // SVGs ready avoids a blank frame while the previous phase fades away.
+    val svgVariants by produceState<List<SVG?>>(emptyList(), rigId, view, phaseCount) {
         value = withContext(Dispatchers.IO) {
-            runCatching { SVG.getFromAsset(context.assets, assetPath) }.getOrNull()
+            (0 until phaseCount).map { index ->
+                val path = "practice_demos/rig_${rigId}_${view}_${index}.svg"
+                runCatching { SVG.getFromAsset(context.assets, path) }.getOrNull()
+            }
         }
     }
-    val drawable = svg
-    if (drawable == null) {
+    val variantsReady = svgVariants.size == phaseCount && svgVariants.all { it != null }
+    if (!variantsReady) {
         LegacyPracticeMotionDemo(step, view, phase)
     } else {
-        Canvas(Modifier.fillMaxWidth().height(204.dp)) {
-            drawIntoCanvas { target ->
-                val nativeCanvas = target.nativeCanvas
-                nativeCanvas.save()
-                try {
-                    drawable.renderToCanvas(nativeCanvas)
-                } finally {
-                    nativeCanvas.restore()
+        Crossfade(
+            targetState = visualPhase,
+            animationSpec = tween(durationMillis = 520),
+            label = "practice-phase-transition"
+        ) { currentPhase ->
+            val drawable = svgVariants.getOrNull(currentPhase)
+            if (drawable == null) {
+                LegacyPracticeMotionDemo(step, view, phase)
+            } else {
+                Canvas(Modifier.fillMaxWidth().height(204.dp)) {
+                    drawIntoCanvas { target ->
+                        val nativeCanvas = target.nativeCanvas
+                        nativeCanvas.save()
+                        try {
+                            drawable.renderToCanvas(nativeCanvas)
+                        } finally {
+                            nativeCanvas.restore()
+                        }
+                    }
                 }
             }
         }
